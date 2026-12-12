@@ -21,12 +21,14 @@ import httpx
 from pymongo import UpdateOne
 
 try:
+    from app.database import get_collection
     from app.models.job import JobDescription, ApplicationMode
     from app.models.user import User, UserRole
     from app.services.job_parser import JobParserService
     from app.services.salary_utils import extract_salary_from_text, format_salary_for_region
     from app.services.watchlist_data import DEFAULT_WATCHLIST
 except ImportError:
+    from backend.app.database import get_collection
     from backend.app.models.job import JobDescription, ApplicationMode
     from backend.app.models.user import User, UserRole
     from backend.app.services.job_parser import JobParserService
@@ -1902,7 +1904,7 @@ class JobIngestionService:
         Audit active external jobs and deactivate any non-English or out-of-scope
         (non-Tech/Product/Data/Design) roles while cleaning residual HTML/skill artifacts.
         """
-        col = JobDescription.get_motor_collection()
+        col = get_collection(JobDescription)
         cursor = col.find(
             {"is_external": True, "is_active": True},
             {
@@ -2432,7 +2434,7 @@ class JobIngestionService:
                 await JobDescription.insert_many(chunk)
 
         if updated_jobs:
-            col = JobDescription.get_motor_collection()
+            col = get_collection(JobDescription)
             for i in range(0, len(updated_jobs), 500):
                 chunk = updated_jobs[i:i+500]
                 await col.bulk_write(chunk, ordered=False)

@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from beanie import PydanticObjectId
 
+from app.database import get_collection
 from app.services.job_feed import _is_india_doc
 from app.services.job_ingestion import JobIngestionService
 
@@ -105,10 +106,24 @@ class IndiaOnlyScopeTests(IsolatedAsyncioTestCase):
         mock_col.find.return_value = _AsyncCursor(docs)
         mock_col.bulk_write = AsyncMock()
 
-        with patch("app.services.job_ingestion.JobDescription.get_motor_collection", return_value=mock_col):
+        with patch("app.services.job_ingestion.get_collection", return_value=mock_col):
             stats = await self.svc.cleanup_catalog_quality()
 
         self.assertEqual(stats["deactivated_outside_region"], 2)
         ops = mock_col.bulk_write.call_args[0][0]
         deactivated_ids = {op._filter["_id"] for op in ops if op._doc.get("$set", {}).get("is_active") is False}
         self.assertEqual(deactivated_ids, {docs[2]["_id"], docs[3]["_id"]})
+
+    def test_get_collection_supports_beanie_1_and_2(self):
+        class BeanieV2Model:
+            @classmethod
+            def get_pymongo_collection(cls):
+                return "pymongo_col"
+
+        class BeanieV1Model:
+            @classmethod
+            def get_motor_collection(cls):
+                return "motor_col"
+
+        self.assertEqual(get_collection(BeanieV2Model), "pymongo_col")
+        self.assertEqual(get_collection(BeanieV1Model), "motor_col")
