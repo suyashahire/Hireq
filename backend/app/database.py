@@ -28,6 +28,16 @@ class Database:
 db = Database()
 
 
+def get_collection(model_cls):
+    """Return the async MongoDB collection across Beanie 1.x and 2.x."""
+    getter = getattr(model_cls, "get_pymongo_collection", None) or getattr(
+        model_cls, "get_motor_collection", None
+    )
+    if getter is None:
+        raise AttributeError(f"{model_cls.__name__} has no collection accessor")
+    return getter()
+
+
 async def connect_to_mongo():
     """Connect to MongoDB and initialize Beanie ODM."""
     db.client = AsyncMongoClient(

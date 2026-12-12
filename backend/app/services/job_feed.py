@@ -9,6 +9,7 @@ import re
 import time
 from beanie import PydanticObjectId
 
+from app.database import get_collection
 from app.models.job import (
     JobDescription,
     JobDescriptionResponse,
@@ -309,7 +310,7 @@ async def _load_public_job_metadata() -> List[Dict[str, Any]]:
     if _META_CACHE["docs"] and (now - _META_CACHE["ts"]) < _META_CACHE_TTL:
         return _META_CACHE["docs"]
 
-    col = JobDescription.get_motor_collection()
+    col = get_collection(JobDescription)
     projection = {
         "_id": 1,
         "title": 1,

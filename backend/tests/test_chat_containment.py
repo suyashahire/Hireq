@@ -92,7 +92,12 @@ class ChatContainmentTests(IsolatedAsyncioTestCase):
             self.enterContext(patch.object(model, "find", side_effect=lambda criteria, rows=records: query_records(rows, criteria)))
         self.enterContext(patch.object(JobDescription, "get", new=AsyncMock(side_effect=self.jobs.get)))
         self.enterContext(patch.object(Conversation, "get", new=AsyncMock(side_effect=self.conversations.get)))
-        self.enterContext(patch.object(Conversation, "get_motor_collection", return_value=Mock()))
+        collection_attr = (
+            "get_pymongo_collection"
+            if hasattr(Conversation, "get_pymongo_collection")
+            else "get_motor_collection"
+        )
+        self.enterContext(patch.object(Conversation, collection_attr, return_value=Mock()))
         self.enterContext(patch.object(Conversation, "insert", autospec=True, side_effect=self.save_conversation))
         self.enterContext(patch.object(Conversation, "save", autospec=True, side_effect=self.save_conversation))
         self.enterContext(patch.object(chat, "get_chatbot_service", return_value=self.service))
