@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useStore } from '@/store/useStore';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
   ChevronLeft,
@@ -21,7 +21,6 @@ import {
   Sun,
   Moon,
   CalendarDays,
-  MapPin,
 } from 'lucide-react';
 import * as api from '@/lib/api';
 
@@ -44,17 +43,25 @@ interface CalendarModalProps {
 const STORAGE_KEY_PREFIX = 'hireq_calendar_events';
 
 const eventTypes = [
-  { id: 'interview', label: 'Interview', icon: Users, color: 'bg-violet-500', gradient: 'from-violet-500 to-purple-600', textColor: 'text-violet-500', bgLight: 'bg-violet-50 dark:bg-violet-500/10' },
-  { id: 'reminder', label: 'Reminder', icon: Bell, color: 'bg-amber-500', gradient: 'from-amber-500 to-orange-600', textColor: 'text-amber-500', bgLight: 'bg-amber-50 dark:bg-amber-500/10' },
-  { id: 'note', label: 'Note', icon: FileText, color: 'bg-sky-500', gradient: 'from-sky-500 to-blue-600', textColor: 'text-sky-500', bgLight: 'bg-sky-50 dark:bg-sky-500/10' },
-  { id: 'task', label: 'Task', icon: Briefcase, color: 'bg-emerald-500', gradient: 'from-emerald-500 to-green-600', textColor: 'text-emerald-500', bgLight: 'bg-emerald-50 dark:bg-emerald-500/10' },
+  { id: 'interview', label: 'Interview', icon: Users, color: 'bg-[#18181B] dark:bg-white', gradient: 'from-[#18181B] to-[#27272A] dark:from-white dark:to-neutral-200', textColor: 'text-[#18181B] dark:text-white', bgLight: 'bg-[#F4F4F5] dark:bg-[#1E202E]' },
+  { id: 'reminder', label: 'Reminder', icon: Bell, color: 'bg-amber-600', gradient: 'from-amber-600 to-amber-700', textColor: 'text-amber-700 dark:text-amber-400', bgLight: 'bg-amber-50 dark:bg-amber-950/40' },
+  { id: 'note', label: 'Note', icon: FileText, color: 'bg-emerald-600', gradient: 'from-emerald-600 to-emerald-700', textColor: 'text-emerald-700 dark:text-emerald-400', bgLight: 'bg-emerald-50 dark:bg-emerald-950/40' },
+  { id: 'task', label: 'Task', icon: Briefcase, color: 'bg-[#71717A]', gradient: 'from-[#71717A] to-[#52525B]', textColor: 'text-[#71717A] dark:text-[#A1A1AA]', bgLight: 'bg-[#F8F9FD] dark:bg-[#18181B]' },
 ];
 
 const eventColorMap: Record<string, string> = {
-  'bg-purple-500': 'bg-violet-500',
-  'bg-orange-500': 'bg-amber-500',
-  'bg-blue-500': 'bg-sky-500',
-  'bg-green-500': 'bg-emerald-500',
+  'bg-purple-500': 'bg-[#18181B] dark:bg-white',
+  'bg-violet-500': 'bg-[#18181B] dark:bg-white',
+  'bg-[#18181B] dark:bg-white': 'bg-[#18181B] dark:bg-white',
+  'bg-orange-500': 'bg-amber-600',
+  'bg-amber-500': 'bg-amber-600',
+  'bg-amber-600': 'bg-amber-600',
+  'bg-blue-500': 'bg-emerald-600',
+  'bg-sky-500': 'bg-emerald-600',
+  'bg-green-500': 'bg-emerald-600',
+  'bg-emerald-500': 'bg-emerald-600',
+  'bg-emerald-600': 'bg-emerald-600',
+  'bg-[#71717A]': 'bg-[#71717A]',
 };
 
 export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }: CalendarModalProps) {
@@ -72,54 +79,73 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
   });
   const [hoveredDay, setHoveredDay] = useState<number | null>(null);
   const [hasLoaded, setHasLoaded] = useState(false);
+  const loadedStorageKeyRef = useRef<string | null>(null);
+
+  // Close modal on Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
 
   // Build a user-specific storage key so each user's events are isolated
   const storageKey = useMemo(() => {
     if (user?.id) {
       return `${STORAGE_KEY_PREFIX}_${user.id}`;
     }
-    // Fallback for unauthenticated users (shouldn't normally happen)
     return `${STORAGE_KEY_PREFIX}_guest`;
   }, [user?.id]);
 
-  // Load events from localStorage (per-user)
+  // Load events from localStorage (per-user) cleanly before allowing writes
   useEffect(() => {
     setHasLoaded(false);
-    const stored = localStorage.getItem(storageKey);
-    if (stored) {
-      try {
+    loadedStorageKeyRef.current = null;
+    try {
+      const stored = typeof window !== 'undefined' ? localStorage.getItem(storageKey) : null;
+      if (stored) {
         setEvents(JSON.parse(stored));
-      } catch {
+      } else {
         setEvents([]);
       }
-    } else {
+    } catch {
       setEvents([]);
     }
+    loadedStorageKeyRef.current = storageKey;
     setHasLoaded(true);
   }, [storageKey]);
 
-  // Save events to localStorage (per-user) — only after initial load
+  // Save events to localStorage (per-user) only after the current storageKey has loaded
   useEffect(() => {
-    if (hasLoaded) {
-      // Only save user-created events (not auto-populated interview ones)
-      const userEvents = events.filter(e => !e.id.startsWith('auto-interview-'));
-      localStorage.setItem(storageKey, JSON.stringify(userEvents));
+    if (hasLoaded && loadedStorageKeyRef.current === storageKey) {
+      try {
+        const userEvents = events.filter(e => !e.id.startsWith('auto-interview-'));
+        localStorage.setItem(storageKey, JSON.stringify(userEvents));
+      } catch {
+        // Ignore storage quota errors
+      }
     }
   }, [events, storageKey, hasLoaded]);
 
   // Auto-populate interview-stage applications from backend
   useEffect(() => {
     if (!isOpen || !hasLoaded) return;
-    
+    let active = true;
+
     const fetchInterviewApplications = async () => {
       try {
         if (variant === 'candidate') {
-          // Candidate: use dashboard stats for upcoming interviews
           const stats = await api.getCandidateDashboardStats();
-          if (stats?.upcoming_interviews?.length > 0) {
-            const autoEvents: CalendarEvent[] = stats.upcoming_interviews.map((interview: api.CandidateDashboardStats['upcoming_interviews'][number]) => {
+          if (!active) return;
+          const autoEvents: CalendarEvent[] = (stats?.upcoming_interviews || []).map(
+            (interview: api.CandidateDashboardStats['upcoming_interviews'][number]) => {
               const dateStr = interview.updated_at || interview.applied_at || new Date().toISOString();
-              const date = new Date(dateStr);
+              const parsed = new Date(dateStr);
+              const date = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
               const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
               return {
                 id: `auto-interview-${interview.application_id}`,
@@ -128,63 +154,51 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
                 time: undefined,
                 type: 'interview' as const,
                 description: interview.company ? `${interview.company} — Interview Stage` : 'Interview Stage',
-                color: 'bg-violet-500',
+                color: 'bg-[#18181B] dark:bg-white',
+              };
+            }
+          );
+          setEvents(prev => {
+            const userEvents = prev.filter(e => !e.id.startsWith('auto-interview-'));
+            return [...userEvents, ...autoEvents];
+          });
+        } else {
+          try {
+            const appsData = await api.getApplicationsByStatus('interview');
+            if (!active) return;
+            const autoEvents: CalendarEvent[] = (appsData || []).map((app: api.CandidateApplication) => {
+              const dateStr = app.updated_at || app.applied_at || new Date().toISOString();
+              const parsed = new Date(dateStr);
+              const date = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+              const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+              return {
+                id: `auto-interview-${app.id}`,
+                title: `Interview: ${app.candidate_name || 'Candidate'}`,
+                date: dateKey,
+                time: undefined,
+                type: 'interview' as const,
+                description: app.job_title ? `${app.job_title}` : 'Interview Stage',
+                color: 'bg-[#18181B] dark:bg-white',
               };
             });
             setEvents(prev => {
               const userEvents = prev.filter(e => !e.id.startsWith('auto-interview-'));
               return [...userEvents, ...autoEvents];
             });
-          }
-        } else {
-          // HR: fetch applications in interview status
-          try {
-            const appsData = await api.getApplicationsByStatus('interview');
-            if (appsData?.length > 0) {
-              const autoEvents: CalendarEvent[] = appsData.map((app: api.CandidateApplication) => {
-                const dateStr = app.updated_at || app.applied_at || new Date().toISOString();
-                const date = new Date(dateStr);
-                const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-                return {
-                  id: `auto-interview-${app.id}`,
-                  title: `Interview: ${app.candidate_name || 'Candidate'}`,
-                  date: dateKey,
-                  time: undefined,
-                  type: 'interview' as const,
-                  description: app.job_title ? `${app.job_title}` : 'Interview Stage',
-                  color: 'bg-violet-500',
-                };
-              });
-              setEvents(prev => {
-                const userEvents = prev.filter(e => !e.id.startsWith('auto-interview-'));
-                return [...userEvents, ...autoEvents];
-              });
-            }
           } catch {
-            // HR endpoint might not exist yet, fail silently
+            // HR endpoint unavailable
           }
         }
       } catch (err) {
-        // Silently fail — auto-populate is supplemental
         console.debug('Calendar auto-populate failed:', err);
       }
     };
-    
+
     fetchInterviewApplications();
+    return () => {
+      active = false;
+    };
   }, [isOpen, hasLoaded, variant]);
-
-  const isHR = variant === 'hr';
-
-  const accentGradient = isHR
-    ? 'from-blue-600 via-indigo-600 to-purple-600'
-    : 'from-teal-500 via-cyan-500 to-emerald-500';
-
-  const accentSolid = isHR ? 'bg-indigo-600' : 'bg-teal-500';
-  const accentHover = isHR ? 'hover:bg-indigo-700' : 'hover:bg-teal-600';
-  const accentText = isHR ? 'text-indigo-500' : 'text-teal-500';
-  const accentRing = isHR ? 'ring-indigo-500/40' : 'ring-teal-500/40';
-  const accentBgLight = isHR ? 'bg-indigo-50 dark:bg-indigo-500/10' : 'bg-teal-50 dark:bg-teal-500/10';
-  const accentTextDark = isHR ? 'text-indigo-600 dark:text-indigo-400' : 'text-teal-600 dark:text-teal-400';
 
   const getDaysInMonth = (date: Date) => {
     const year = date.getFullYear();
@@ -277,10 +291,10 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
     };
 
     if (editingEvent) {
-      setEvents(events.map(e => e.id === editingEvent.id ? { ...event, id: editingEvent.id } : e));
+      setEvents(prev => prev.map(e => (e.id === editingEvent.id ? { ...event, id: editingEvent.id } : e)));
       setEditingEvent(null);
     } else {
-      setEvents([...events, event]);
+      setEvents(prev => [...prev, event]);
     }
 
     setNewEvent({ title: '', time: '', type: 'reminder', description: '' });
@@ -288,7 +302,7 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
   };
 
   const handleDeleteEvent = (id: string) => {
-    setEvents(events.filter(e => e.id !== id));
+    setEvents(prev => prev.filter(e => e.id !== id));
   };
 
   const handleEditEvent = (event: CalendarEvent) => {
@@ -335,92 +349,88 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
   const greeting = getGreeting();
   const GreetingIcon = greeting.icon;
 
-  if (!isOpen) return null;
-
   return (
     <AnimatePresence>
+      {isOpen && (
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2 }}
-        className="fixed inset-0 bg-black/60 backdrop-blur-md z-50 flex items-center justify-center p-4"
+        className="fixed inset-0 bg-black/60 backdrop-blur-md z-[60] flex items-center justify-center p-4"
         onClick={onClose}
       >
         <motion.div
-          initial={{ opacity: 0, scale: 0.92, y: 30 }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="calendar-modal-title"
+          initial={{ opacity: 0, scale: 0.95, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.92, y: 30 }}
+          exit={{ opacity: 0, scale: 0.95, y: 16 }}
           transition={{ type: 'spring', damping: 28, stiffness: 350 }}
-          className="bg-white dark:bg-[#0f1629] rounded-2xl shadow-2xl w-full max-w-[920px] max-h-[88vh] overflow-hidden border border-gray-200/50 dark:border-white/[0.06]"
+          className="bg-white dark:bg-[#12131A] rounded-2xl shadow-2xl w-full max-w-[920px] max-h-[88vh] overflow-hidden border border-[#E5E7EB] dark:border-[#27272A]"
           onClick={e => e.stopPropagation()}
         >
           {/* ─── Header ─── */}
-          <div className={`relative overflow-hidden`}>
-            {/* Gradient Background */}
-            <div className={`absolute inset-0 bg-gradient-to-r ${accentGradient}`} />
-            {/* Subtle pattern overlay */}
-            <div className="absolute inset-0 opacity-10" style={{
-              backgroundImage: 'radial-gradient(circle at 20% 50%, white 1px, transparent 1px), radial-gradient(circle at 80% 50%, white 1px, transparent 1px)',
-              backgroundSize: '40px 40px',
-            }} />
-            <div className="relative px-6 py-5 flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div className="w-11 h-11 bg-white/20 backdrop-blur-md rounded-xl flex items-center justify-center border border-white/20">
-                  <CalendarDays className="h-5 w-5 text-white" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-semibold text-white tracking-tight">Calendar</h2>
-                  <p className="text-white/70 text-xs mt-0.5 flex items-center gap-1.5">
-                    <GreetingIcon className="h-3 w-3" />
-                    {greeting.text} · {monthEventCount} event{monthEventCount !== 1 ? 's' : ''} this month
-                  </p>
-                </div>
+          <div className="bg-white dark:bg-[#12131A] border-b border-[#E5E7EB] dark:border-[#27272A] px-6 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-3.5">
+              <div className="w-10 h-10 bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] rounded-xl flex items-center justify-center shadow-xs">
+                <CalendarDays className="h-5 w-5" />
               </div>
-              <button
-                onClick={onClose}
-                className="w-9 h-9 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center transition-all duration-200 border border-white/10"
-              >
-                <X className="h-4 w-4 text-white" />
-              </button>
+              <div>
+                <h2 id="calendar-modal-title" className="text-base font-bold text-[#18181B] dark:text-white tracking-tight">Hiring & Interview Calendar</h2>
+                <p className="text-xs text-[#71717A] dark:text-[#A1A1AA] mt-0.5 flex items-center gap-1.5">
+                  <GreetingIcon className="h-3 w-3" />
+                  <span>{greeting.text} &middot; {monthEventCount} event{monthEventCount !== 1 ? 's' : ''} scheduled this month</span>
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close calendar"
+              className="p-2 rounded-lg hover:bg-[#F4F4F5] dark:hover:bg-[#27272A] text-[#71717A] dark:text-[#A1A1AA] transition-colors"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
 
-          <div className="flex flex-col lg:flex-row" style={{ height: 'calc(88vh - 82px)' }}>
+          <div className="flex flex-col lg:flex-row" style={{ height: 'calc(88vh - 74px)' }}>
             {/* ─── Calendar Grid ─── */}
             <div className="flex-1 p-5 overflow-y-auto">
               {/* Month Navigation */}
               <div className="flex items-center justify-between mb-5">
                 <div>
-                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white tracking-tight">
+                  <h3 className="text-base font-bold text-[#18181B] dark:text-white tracking-tight">
                     {monthNames[currentDate.getMonth()]}
-                    <span className="text-gray-400 dark:text-gray-500 font-normal ml-2">{currentDate.getFullYear()}</span>
+                    <span className="text-[#71717A] dark:text-[#A1A1AA] font-normal ml-2">{currentDate.getFullYear()}</span>
                   </h3>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
                     onClick={prevMonth}
-                    className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-white/[0.06] hover:bg-gray-200 dark:hover:bg-white/[0.1] flex items-center justify-center transition-all duration-200 border border-transparent dark:border-white/[0.04]"
+                    className="w-8 h-8 rounded-lg bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#27272A] hover:bg-[#F4F4F5] dark:hover:bg-[#27272A] flex items-center justify-center text-[#18181B] dark:text-white transition-all"
                   >
-                    <ChevronLeft className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                    <ChevronLeft className="h-4 w-4" />
                   </button>
                   <button
                     onClick={() => {
                       setCurrentDate(new Date());
                       setSelectedDate(new Date());
                     }}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 border ${isToday(new Date().getDate()) && currentDate.getMonth() === new Date().getMonth()
-                        ? `${accentSolid} text-white border-transparent shadow-sm`
-                        : `bg-gray-100 dark:bg-white/[0.06] text-gray-600 dark:text-gray-300 border-transparent dark:border-white/[0.04] hover:bg-gray-200 dark:hover:bg-white/[0.1]`
-                      }`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
+                      isToday(new Date().getDate()) && currentDate.getMonth() === new Date().getMonth()
+                        ? 'bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] border-transparent'
+                        : 'bg-[#F8F9FD] dark:bg-[#18181B] text-[#18181B] dark:text-white border-[#E5E7EB] dark:border-[#27272A] hover:bg-[#F4F4F5] dark:hover:bg-[#27272A]'
+                    }`}
                   >
                     Today
                   </button>
                   <button
                     onClick={nextMonth}
-                    className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-white/[0.06] hover:bg-gray-200 dark:hover:bg-white/[0.1] flex items-center justify-center transition-all duration-200 border border-transparent dark:border-white/[0.04]"
+                    className="w-8 h-8 rounded-lg bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#27272A] hover:bg-[#F4F4F5] dark:hover:bg-[#27272A] flex items-center justify-center text-[#18181B] dark:text-white transition-all"
                   >
-                    <ChevronRight className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                    <ChevronRight className="h-4 w-4" />
                   </button>
                 </div>
               </div>
@@ -430,10 +440,11 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
                 {dayNames.map((day, i) => (
                   <div
                     key={day}
-                    className={`text-center text-[11px] font-semibold uppercase tracking-wider py-2 ${i === 0 || i === 6
-                        ? 'text-gray-400 dark:text-gray-600'
-                        : 'text-gray-500 dark:text-gray-400'
-                      }`}
+                    className={`text-center text-[11px] font-mono font-semibold uppercase tracking-wider py-1.5 ${
+                      i === 0 || i === 6
+                        ? 'text-[#A1A1AA] dark:text-[#71717A]'
+                        : 'text-[#71717A] dark:text-[#A1A1AA]'
+                    }`}
                   >
                     {day}
                   </div>
@@ -441,14 +452,14 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
               </div>
 
               {/* Calendar Grid */}
-              <div className="grid grid-cols-7 gap-[3px]">
+              <div className="grid grid-cols-7 gap-1">
                 {/* Previous month trailing days */}
                 {prevMonthDays.map(day => (
                   <div
                     key={`prev-${day}`}
-                    className="aspect-square rounded-lg flex flex-col items-center justify-start pt-1.5"
+                    className="aspect-square rounded-xl flex flex-col items-center justify-start pt-2 opacity-30"
                   >
-                    <span className="text-[13px] text-gray-300 dark:text-gray-700 font-medium">
+                    <span className="text-xs font-medium text-[#71717A] dark:text-[#A1A1AA]">
                       {day}
                     </span>
                   </div>
@@ -466,53 +477,51 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
                   return (
                     <motion.button
                       key={day}
-                      whileTap={{ scale: 0.93 }}
+                      whileTap={{ scale: 0.95 }}
                       onClick={() => handleDayClick(day)}
                       onMouseEnter={() => setHoveredDay(day)}
                       onMouseLeave={() => setHoveredDay(null)}
-                      className={`aspect-square rounded-xl p-1 flex flex-col items-center justify-start pt-1.5 transition-all duration-200 relative group ${selected
-                          ? `bg-gradient-to-br ${accentGradient} shadow-lg shadow-${isHR ? 'indigo' : 'teal'}-500/20`
+                      className={`aspect-square rounded-xl p-1 flex flex-col items-center justify-start pt-2 transition-all relative border ${
+                        selected
+                          ? 'bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] border-transparent shadow-xs'
                           : today
-                            ? `ring-2 ${accentRing} bg-gray-50 dark:bg-white/[0.04]`
+                            ? 'ring-1 ring-[#18181B] dark:ring-white bg-[#F8F9FD] dark:bg-[#18181B] border-[#E5E7EB] dark:border-[#27272A]'
                             : weekend
-                              ? 'bg-gray-50/50 dark:bg-white/[0.015] hover:bg-gray-100 dark:hover:bg-white/[0.06]'
-                              : 'hover:bg-gray-100 dark:hover:bg-white/[0.06]'
-                        }`}
+                              ? 'bg-[#F8F9FD]/40 dark:bg-[#161722]/40 border-transparent hover:border-[#E5E7EB] dark:hover:border-[#27272A] hover:bg-[#F4F4F5] dark:hover:bg-[#18181B]'
+                              : 'bg-transparent border-transparent hover:border-[#E5E7EB] dark:hover:border-[#27272A] hover:bg-[#F4F4F5] dark:hover:bg-[#18181B]'
+                      }`}
                     >
                       <span
-                        className={`text-[13px] font-semibold leading-none transition-colors duration-200 ${selected
-                            ? 'text-white'
+                        className={`text-xs font-semibold leading-none transition-colors ${
+                          selected
+                            ? 'text-white dark:text-[#18181B]'
                             : today
-                              ? accentText
+                              ? 'text-[#18181B] dark:text-white font-bold'
                               : weekend
-                                ? 'text-gray-400 dark:text-gray-500'
-                                : 'text-gray-700 dark:text-gray-200'
-                          }`}
+                                ? 'text-[#A1A1AA] dark:text-[#71717A]'
+                                : 'text-[#18181B] dark:text-white'
+                        }`}
                       >
                         {day}
                       </span>
 
                       {/* Event dots */}
                       {dayEvents.length > 0 && (
-                        <div className="flex gap-[3px] mt-1">
+                        <div className="flex gap-1 mt-1.5">
                           {dayEvents.slice(0, 3).map((event, idx) => (
                             <div
                               key={idx}
-                              className={`w-[5px] h-[5px] rounded-full transition-transform duration-200 ${selected ? 'bg-white/80' : eventColorMap[event.color] || event.color
-                                } ${hovered ? 'scale-125' : ''}`}
+                              className={`w-1.5 h-1.5 rounded-full transition-transform ${
+                                selected ? 'bg-white dark:bg-[#18181B]' : eventColorMap[event.color] || 'bg-[#18181B] dark:bg-white'
+                              } ${hovered ? 'scale-125' : ''}`}
                             />
                           ))}
                           {dayEvents.length > 3 && (
-                            <span className={`text-[8px] font-bold leading-none ${selected ? 'text-white/70' : 'text-gray-400 dark:text-gray-500'}`}>
+                            <span className={`text-[8px] font-mono leading-none ${selected ? 'text-white dark:text-[#18181B]' : 'text-[#71717A] dark:text-[#A1A1AA]'}`}>
                               +{dayEvents.length - 3}
                             </span>
                           )}
                         </div>
-                      )}
-
-                      {/* Today indicator dot */}
-                      {today && !selected && (
-                        <div className={`absolute bottom-1 w-1 h-1 rounded-full ${accentSolid}`} />
                       )}
                     </motion.button>
                   );
@@ -522,9 +531,9 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
                 {nextMonthDays.map(day => (
                   <div
                     key={`next-${day}`}
-                    className="aspect-square rounded-lg flex flex-col items-center justify-start pt-1.5"
+                    className="aspect-square rounded-xl flex flex-col items-center justify-start pt-2 opacity-30"
                   >
-                    <span className="text-[13px] text-gray-300 dark:text-gray-700 font-medium">
+                    <span className="text-xs font-medium text-[#71717A] dark:text-[#A1A1AA]">
                       {day}
                     </span>
                   </div>
@@ -533,10 +542,10 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
 
               {/* ─── Upcoming Events Strip ─── */}
               {upcomingEvents.length > 0 && (
-                <div className="mt-5 pt-5 border-t border-gray-100 dark:border-white/[0.06]">
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-3 flex items-center gap-2">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Upcoming · Next 7 days
+                <div className="mt-5 pt-4 border-t border-[#E5E7EB] dark:border-[#27272A]">
+                  <h4 className="text-[11px] font-mono uppercase tracking-wider text-[#71717A] dark:text-[#A1A1AA] mb-2.5 flex items-center gap-1.5">
+                    <Sparkles className="h-3 w-3" />
+                    <span>Upcoming Deadlines & Interviews (7 Days)</span>
                   </h4>
                   <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
                     {upcomingEvents.slice(0, 5).map(event => {
@@ -545,15 +554,14 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
                       return (
                         <div
                           key={event.id}
-                          className={`flex-shrink-0 flex items-center gap-2.5 px-3 py-2 rounded-xl border transition-all duration-200 hover:shadow-sm cursor-default ${eventType?.bgLight || 'bg-gray-50 dark:bg-white/[0.04]'
-                            } border-gray-200/60 dark:border-white/[0.06]`}
+                          className="flex-shrink-0 flex items-center gap-2.5 px-3 py-2 rounded-xl border border-[#E5E7EB] dark:border-[#27272A] bg-[#F8F9FD] dark:bg-[#18181B]"
                         >
-                          <div className={`w-7 h-7 rounded-lg bg-gradient-to-br ${eventType?.gradient || 'from-gray-400 to-gray-500'} flex items-center justify-center`}>
-                            <Icon className="h-3.5 w-3.5 text-white" />
+                          <div className="w-6 h-6 rounded-lg bg-white dark:bg-[#27272A] border border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-center text-[#18181B] dark:text-white">
+                            <Icon className="h-3.5 w-3.5" />
                           </div>
                           <div className="min-w-0">
-                            <p className="text-xs font-medium text-gray-800 dark:text-gray-200 truncate max-w-[120px]">{event.title}</p>
-                            <p className="text-[10px] text-gray-400 dark:text-gray-500">
+                            <p className="text-xs font-semibold text-[#18181B] dark:text-white truncate max-w-[130px]">{event.title}</p>
+                            <p className="text-[10px] font-mono text-[#71717A] dark:text-[#A1A1AA]">
                               {new Date(event.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                               {event.time && ` · ${event.time}`}
                             </p>
@@ -567,19 +575,19 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
             </div>
 
             {/* ─── Side Panel ─── */}
-            <div className="w-full lg:w-[300px] border-t lg:border-t-0 lg:border-l border-gray-100 dark:border-white/[0.06] bg-gray-50/80 dark:bg-white/[0.02] flex flex-col overflow-hidden">
+            <div className="w-full lg:w-[320px] border-t lg:border-t-0 lg:border-l border-[#E5E7EB] dark:border-[#27272A] bg-[#F8F9FD]/60 dark:bg-[#14151E] flex flex-col overflow-hidden">
               {selectedDate ? (
                 <div className="flex flex-col h-full overflow-hidden">
                   {/* Date Header */}
-                  <div className="px-5 pt-5 pb-4 border-b border-gray-100 dark:border-white/[0.06]">
+                  <div className="px-5 pt-4 pb-3 border-b border-[#E5E7EB] dark:border-[#27272A]">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className={`text-xs font-semibold uppercase tracking-wider ${accentTextDark}`}>
+                        <p className="text-[11px] font-mono uppercase tracking-wider text-[#71717A] dark:text-[#A1A1AA]">
                           {selectedDate.toLocaleDateString('en-US', { weekday: 'long' })}
                         </p>
-                        <p className="text-2xl font-bold text-gray-900 dark:text-white mt-0.5">
+                        <p className="text-xl font-bold text-[#18181B] dark:text-white mt-0.5">
                           {selectedDate.getDate()}
-                          <span className="text-sm font-normal text-gray-400 dark:text-gray-500 ml-1.5">
+                          <span className="text-xs font-normal text-[#71717A] dark:text-[#A1A1AA] ml-1.5">
                             {selectedDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
                           </span>
                         </p>
@@ -590,13 +598,13 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
                           setEditingEvent(null);
                           setNewEvent({ title: '', time: '', type: 'reminder', description: '' });
                         }}
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200 ${accentSolid} ${accentHover} text-white shadow-sm hover:shadow-md`}
+                        className="w-8 h-8 rounded-xl flex items-center justify-center bg-[#18181B] hover:bg-black dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-[#18181B] shadow-xs transition-all"
                       >
                         <Plus className="h-4 w-4" />
                       </button>
                     </div>
                     {selectedDateEvents.length > 0 && (
-                      <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-1.5">
+                      <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA] mt-1">
                         {selectedDateEvents.length} event{selectedDateEvents.length !== 1 ? 's' : ''} scheduled
                       </p>
                     )}
@@ -614,30 +622,28 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
                           transition={{ duration: 0.2 }}
                           className="mb-4"
                         >
-                          <div className="p-4 bg-white dark:bg-white/[0.04] rounded-xl border border-gray-200/80 dark:border-white/[0.08] shadow-sm">
-                            <h5 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-3 flex items-center gap-1.5">
+                          <div className="p-3.5 bg-white dark:bg-[#18181B] rounded-xl border border-[#E5E7EB] dark:border-[#27272A] shadow-xs">
+                            <h5 className="text-[11px] font-mono uppercase tracking-wider text-[#71717A] dark:text-[#A1A1AA] mb-2.5 flex items-center gap-1.5">
                               {editingEvent ? (
-                                <><Edit2 className="h-3 w-3" /> Edit Event</>
+                                <><Edit2 className="h-3 w-3" /> Edit Scheduled Event</>
                               ) : (
-                                <><Plus className="h-3 w-3" /> New Event</>
+                                <><Plus className="h-3 w-3" /> New Scheduled Event</>
                               )}
                             </h5>
-                            <div className="space-y-2.5">
+                            <div className="space-y-2">
                               <input
                                 type="text"
                                 placeholder="Event title"
                                 value={newEvent.title}
                                 onChange={e => setNewEvent({ ...newEvent, title: e.target.value })}
-                                className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/[0.08] text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-offset-0 focus:border-transparent transition-all duration-200"
-                                style={{ ['--tw-ring-color' as string]: isHR ? 'rgb(99 102 241 / 0.5)' : 'rgb(20 184 166 / 0.5)' }}
+                                className="w-full px-3 py-2 rounded-xl bg-[#F8F9FD] dark:bg-[#12131A] border border-[#E5E7EB] dark:border-[#27272A] text-xs text-[#18181B] dark:text-white placeholder-[#A1A1AA] focus:outline-none focus:border-[#18181B] dark:focus:border-white transition-all"
                                 autoFocus
                               />
                               <input
                                 type="time"
                                 value={newEvent.time}
                                 onChange={e => setNewEvent({ ...newEvent, time: e.target.value })}
-                                className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/[0.08] text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-offset-0 focus:border-transparent transition-all duration-200"
-                                style={{ ['--tw-ring-color' as string]: isHR ? 'rgb(99 102 241 / 0.5)' : 'rgb(20 184 166 / 0.5)' }}
+                                className="w-full px-3 py-2 rounded-xl bg-[#F8F9FD] dark:bg-[#12131A] border border-[#E5E7EB] dark:border-[#27272A] text-xs text-[#18181B] dark:text-white focus:outline-none focus:border-[#18181B] dark:focus:border-white transition-all"
                               />
                               <div className="grid grid-cols-2 gap-1.5">
                                 {eventTypes.map(type => {
@@ -646,40 +652,43 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
                                   return (
                                     <button
                                       key={type.id}
+                                      type="button"
                                       onClick={() => setNewEvent({ ...newEvent, type: type.id as CalendarEvent['type'] })}
-                                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 border ${isActive
-                                          ? `bg-gradient-to-r ${type.gradient} text-white border-transparent shadow-sm`
-                                          : 'bg-gray-50 dark:bg-white/[0.04] text-gray-600 dark:text-gray-400 border-gray-200 dark:border-white/[0.06] hover:bg-gray-100 dark:hover:bg-white/[0.08]'
-                                        }`}
+                                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
+                                        isActive
+                                          ? 'bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] border-transparent shadow-xs'
+                                          : 'bg-white dark:bg-[#18181B] text-[#71717A] dark:text-[#A1A1AA] border-[#E5E7EB] dark:border-[#27272A] hover:border-[#18181B] dark:hover:border-white'
+                                      }`}
                                     >
                                       <Icon className="h-3 w-3" />
-                                      {type.label}
+                                      <span>{type.label}</span>
                                     </button>
                                   );
                                 })}
                               </div>
                               <textarea
-                                placeholder="Add a note (optional)"
+                                placeholder="Description (optional)"
                                 value={newEvent.description}
                                 onChange={e => setNewEvent({ ...newEvent, description: e.target.value })}
                                 rows={2}
-                                className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/[0.08] text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-offset-0 focus:border-transparent resize-none transition-all duration-200"
-                                style={{ ['--tw-ring-color' as string]: isHR ? 'rgb(99 102 241 / 0.5)' : 'rgb(20 184 166 / 0.5)' }}
+                                className="w-full px-3 py-2 rounded-xl bg-[#F8F9FD] dark:bg-[#12131A] border border-[#E5E7EB] dark:border-[#27272A] text-xs text-[#18181B] dark:text-white placeholder-[#A1A1AA] focus:outline-none focus:border-[#18181B] dark:focus:border-white resize-none transition-all"
                               />
                               <div className="flex gap-2 pt-1">
                                 <button
+                                  type="button"
                                   onClick={handleAddEvent}
                                   disabled={!newEvent.title.trim()}
-                                  className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed ${accentSolid} ${accentHover} text-white shadow-sm`}
+                                  className="flex-1 py-2 rounded-xl text-xs font-semibold transition-all bg-[#18181B] hover:bg-black dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-[#18181B] shadow-xs disabled:opacity-40"
                                 >
-                                  {editingEvent ? 'Update Event' : 'Add Event'}
+                                  {editingEvent ? 'Update' : 'Schedule Event'}
                                 </button>
                                 <button
+                                  type="button"
                                   onClick={() => {
                                     setShowAddEvent(false);
                                     setEditingEvent(null);
                                   }}
-                                  className="px-3 py-2 rounded-lg text-xs font-medium bg-gray-100 dark:bg-white/[0.06] text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/[0.1] transition-all duration-200 border border-gray-200 dark:border-white/[0.06]"
+                                  className="px-3 py-2 rounded-xl text-xs font-semibold bg-[#F4F4F5] dark:bg-[#27272A] text-[#18181B] dark:text-white hover:bg-[#E4E4E7] dark:hover:bg-[#3F3F46] transition-all"
                                 >
                                   Cancel
                                 </button>
@@ -702,48 +711,50 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
                               layout
                               initial={{ opacity: 0, y: 8 }}
                               animate={{ opacity: 1, y: 0 }}
-                              transition={{ delay: idx * 0.05 }}
-                              className="group p-3.5 bg-white dark:bg-white/[0.04] rounded-xl border border-gray-200/80 dark:border-white/[0.06] hover:shadow-md hover:border-gray-300 dark:hover:border-white/[0.1] transition-all duration-200"
+                              transition={{ delay: idx * 0.04 }}
+                              className="group p-3 bg-white dark:bg-[#18181B] rounded-xl border border-[#E5E7EB] dark:border-[#27272A] shadow-xs hover:border-[#18181B] dark:hover:border-white transition-all"
                             >
-                              <div className="flex items-start gap-3">
-                                <div className={`w-9 h-9 rounded-lg bg-gradient-to-br ${eventType?.gradient || 'from-gray-400 to-gray-500'} flex items-center justify-center flex-shrink-0 shadow-sm`}>
-                                  <Icon className="h-4 w-4 text-white" />
+                              <div className="flex items-start gap-2.5">
+                                <div className="w-7 h-7 rounded-lg bg-[#F8F9FD] dark:bg-[#27272A] border border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-center flex-shrink-0 text-[#18181B] dark:text-white">
+                                  <Icon className="h-3.5 w-3.5" />
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                  <h5 className="text-sm font-semibold text-gray-900 dark:text-white leading-tight">{event.title}</h5>
+                                  <h5 className="text-xs font-bold text-[#18181B] dark:text-white leading-tight">{event.title}</h5>
                                   {event.time && (
-                                    <p className="text-xs text-gray-400 dark:text-gray-500 flex items-center gap-1 mt-1">
+                                    <p className="text-[11px] font-mono text-[#71717A] dark:text-[#A1A1AA] flex items-center gap-1 mt-1">
                                       <Clock className="h-3 w-3" />
-                                      {event.time}
+                                      <span>{event.time}</span>
                                     </p>
                                   )}
                                   {event.description && (
-                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5 leading-relaxed">{event.description}</p>
+                                    <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA] mt-1 leading-relaxed">{event.description}</p>
                                   )}
                                 </div>
                               </div>
-                              {/* Action buttons - shown on hover (not for auto-populated events) */}
+                              {/* Action buttons */}
                               {!event.id.startsWith('auto-interview-') && (
-                              <div className="flex gap-1.5 mt-3 pt-2.5 border-t border-gray-100 dark:border-white/[0.04] opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                              <div className="flex gap-2 mt-2 pt-2 border-t border-[#E5E7EB] dark:border-[#27272A] opacity-80 lg:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                                 <button
+                                  type="button"
                                   onClick={() => handleEditEvent(event)}
-                                  className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-gray-100 dark:bg-white/[0.06] hover:bg-gray-200 dark:hover:bg-white/[0.1] text-xs font-medium text-gray-500 dark:text-gray-400 transition-all duration-200"
+                                  className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F4F4F5] dark:bg-[#27272A] text-[11px] font-medium text-[#18181B] dark:text-white hover:bg-[#E4E4E7] transition-all"
                                 >
                                   <Edit2 className="h-3 w-3" />
-                                  Edit
+                                  <span>Edit</span>
                                 </button>
                                 <button
+                                  type="button"
                                   onClick={() => handleDeleteEvent(event.id)}
-                                  className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/20 text-xs font-medium text-red-500 dark:text-red-400 transition-all duration-200"
+                                  className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/40 text-[11px] font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-100 transition-all"
                                 >
                                   <Trash2 className="h-3 w-3" />
-                                  Delete
+                                  <span>Delete</span>
                                 </button>
                               </div>
                               )}
                               {event.id.startsWith('auto-interview-') && (
-                                <div className="mt-2 pt-2 border-t border-gray-100 dark:border-white/[0.04]">
-                                  <span className="text-[10px] font-medium text-violet-500 dark:text-violet-400 uppercase tracking-wider">Auto-synced from pipeline</span>
+                                <div className="mt-2 pt-1.5 border-t border-[#E5E7EB] dark:border-[#27272A]">
+                                  <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Synced from Pipeline</span>
                                 </div>
                               )}
                             </motion.div>
@@ -751,33 +762,26 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
                         })}
                       </div>
                     ) : !showAddEvent ? (
-                      <div className="text-center py-10">
-                        <div className="w-14 h-14 bg-gray-100 dark:bg-white/[0.04] rounded-2xl flex items-center justify-center mx-auto mb-3 border border-gray-200/50 dark:border-white/[0.06]">
-                          <CalendarIcon className="h-6 w-6 text-gray-300 dark:text-gray-600" />
+                      <div className="text-center py-8">
+                        <div className="w-10 h-10 bg-[#F8F9FD] dark:bg-[#18181B] rounded-xl border border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-center mx-auto mb-2 text-[#71717A] dark:text-[#A1A1AA]">
+                          <CalendarIcon className="h-5 w-5" />
                         </div>
-                        <p className="text-sm font-medium text-gray-400 dark:text-gray-500">No events scheduled</p>
-                        <p className="text-xs text-gray-300 dark:text-gray-600 mt-1">Click + to add an event</p>
-                        <button
-                          onClick={() => setShowAddEvent(true)}
-                          className={`mt-4 inline-flex items-center gap-1.5 text-xs font-semibold ${accentTextDark} hover:underline transition-all duration-200`}
-                        >
-                          <Plus className="h-3 w-3" />
-                          Add an event
-                        </button>
+                        <p className="text-xs font-semibold text-[#18181B] dark:text-white">No events scheduled</p>
+                        <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA] mt-0.5">Click + to schedule an interview or reminder</p>
                       </div>
                     ) : null}
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center h-full py-12 px-6">
-                  <div className="w-14 h-14 bg-gray-100 dark:bg-white/[0.04] rounded-2xl flex items-center justify-center mb-3 border border-gray-200/50 dark:border-white/[0.06]">
-                    <CalendarIcon className="h-6 w-6 text-gray-300 dark:text-gray-600" />
+                <div className="flex flex-col items-center justify-center h-full py-12 px-6 text-center">
+                  <div className="w-10 h-10 bg-[#F8F9FD] dark:bg-[#18181B] rounded-xl border border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-center mb-2 text-[#71717A] dark:text-[#A1A1AA]">
+                    <CalendarIcon className="h-5 w-5" />
                   </div>
-                  <p className="text-sm font-medium text-gray-400 dark:text-gray-500 text-center">
-                    Select a day to view events
+                  <p className="text-xs font-semibold text-[#18181B] dark:text-white">
+                    Select a date
                   </p>
-                  <p className="text-xs text-gray-300 dark:text-gray-600 text-center mt-1">
-                    Click on any date in the calendar
+                  <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA] mt-0.5">
+                    Click any day on the calendar grid to inspect events
                   </p>
                 </div>
               )}
@@ -785,6 +789,7 @@ export default function CalendarModal({ isOpen, onClose, variant = 'candidate' }
           </div>
         </motion.div>
       </motion.div>
+      )}
     </AnimatePresence>
   );
 }

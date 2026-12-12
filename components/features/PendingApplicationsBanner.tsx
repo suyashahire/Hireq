@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { UserCheck, XCircle, Clock, CheckCircle, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { UserCheck, XCircle, Clock, CheckCircle2, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import * as api from '@/lib/api';
 
@@ -68,66 +68,67 @@ export default function PendingApplicationsBanner({ jobId, onActionComplete }: P
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: -10 }}
+      initial={{ opacity: 0, y: -8 }}
       animate={{ opacity: 1, y: 0 }}
-      className="mb-6 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/50 overflow-hidden"
+      className="mb-6 rounded-2xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-800/40 overflow-hidden shadow-xs"
     >
       <button
         onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center justify-between px-5 py-3 hover:bg-amber-100/50 dark:hover:bg-amber-900/30 transition-colors"
+        className="w-full flex items-center justify-between px-4 py-3 hover:bg-amber-100/40 dark:hover:bg-amber-900/30 transition-colors"
       >
         <div className="flex items-center gap-3">
-          <div className="p-1.5 rounded-lg bg-amber-200 dark:bg-amber-800">
-            <Clock className="h-4 w-4 text-amber-700 dark:text-amber-300" />
+          <div className="w-7 h-7 rounded-lg bg-amber-100 dark:bg-amber-900/50 flex items-center justify-center text-amber-800 dark:text-amber-300">
+            <Clock className="h-3.5 w-3.5" />
           </div>
-          <span className="font-semibold text-amber-800 dark:text-amber-200">
-            {applications.length} Pending Application{applications.length !== 1 ? 's' : ''}
+          <span className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+            {applications.length} Inbound Portal Application{applications.length !== 1 ? 's' : ''} Awaiting Review
           </span>
-          <span className="text-sm text-amber-600 dark:text-amber-400">
-            — candidates awaiting approval
+          <span className="text-[11px] text-amber-700/80 dark:text-amber-400/80 hidden sm:inline">
+            — candidates awaiting recruiter admission
           </span>
         </div>
         {expanded ? (
-          <ChevronUp className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+          <ChevronUp className="h-4 w-4 text-amber-700 dark:text-amber-400" />
         ) : (
-          <ChevronDown className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+          <ChevronDown className="h-4 w-4 text-amber-700 dark:text-amber-400" />
         )}
       </button>
 
       <AnimatePresence>
         {expanded && (
           <motion.div
-            initial={{ height: 0 }}
-            animate={{ height: 'auto' }}
-            exit={{ height: 0 }}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
             className="overflow-hidden"
           >
-            <div className="px-5 pb-4 space-y-2">
+            <div className="px-4 pb-4 space-y-2">
               {applications.map((app) => (
                 <div
                   key={app.application_id}
-                  className="flex items-center justify-between bg-white dark:bg-gray-800 rounded-lg px-4 py-3 border border-amber-100 dark:border-gray-700"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#12131A] rounded-xl px-4 py-3 border border-[#E5E7EB] dark:border-[#27272A] shadow-2xs"
                 >
                   <div>
-                    <span className="font-medium text-gray-900 dark:text-white">
+                    <span className="text-xs font-semibold text-[#18181B] dark:text-white">
                       {app.candidate_name}
                     </span>
-                    <span className="text-sm text-gray-500 dark:text-gray-400 ml-3">
+                    <span className="text-[11px] font-mono text-[#71717A] dark:text-[#A1A1AA] ml-3">
                       Applied {new Date(app.applied_at).toLocaleDateString()}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Button
                       size="sm"
+                      variant="primary"
                       onClick={() => handleApprove(app.application_id)}
                       disabled={processingId === app.application_id}
                     >
                       {processingId === app.application_id ? (
                         <Loader2 className="h-3 w-3 animate-spin mr-1" />
                       ) : (
-                        <CheckCircle className="h-3 w-3 mr-1" />
+                        <CheckCircle2 className="h-3 w-3 mr-1" />
                       )}
-                      Approve
+                      Admit to Pipeline
                     </Button>
                     <Button
                       size="sm"
@@ -136,7 +137,7 @@ export default function PendingApplicationsBanner({ jobId, onActionComplete }: P
                       disabled={processingId === app.application_id}
                     >
                       <XCircle className="h-3 w-3 mr-1" />
-                      Reject
+                      Decline
                     </Button>
                   </div>
                 </div>

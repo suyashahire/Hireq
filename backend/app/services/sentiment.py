@@ -128,41 +128,56 @@ class SentimentAnalysisService:
         return [s.strip() for s in sentences if s.strip()]
     
     async def _analyze_sentiment(self, sentences: List[str]) -> tuple:
-        """Analyze sentiment of sentences."""
+        """Analyze sentiment of sentences using batched transformer inference with keyword fallback."""
         positive_phrases = []
         negative_phrases = []
         positive_count = 0
         negative_count = 0
         neutral_count = 0
-        
-        for sentence in sentences:
-            sentence_lower = sentence.lower()
-            
-            # Use transformer model if available
-            if self.sentiment_analyzer:
-                try:
-                    result = await asyncio.get_event_loop().run_in_executor(
-                        None,
-                        lambda s=sentence: self.sentiment_analyzer(s[:512])[0]
-                    )
-                    
-                    if result["label"] == "POSITIVE":
-                        positive_count += 1
-                        if result["score"] > 0.8:
-                            positive_phrases.append(sentence[:100])
-                    else:
-                        negative_count += 1
-                        if result["score"] > 0.8:
-                            negative_phrases.append(sentence[:100])
-                    
-                    continue
-                except Exception:
-                    pass
-            
+
+        if not sentences:
+            return 50.0, "neutral", [], []
+
+        transformer_results = None
+        if self.sentiment_analyzer:
+            try:
+                loop = asyncio.get_running_loop()
+                truncated = [s[:512] for s in sentences]
+                raw = await loop.run_in_executor(
+                    None,
+                    lambda: self.sentiment_analyzer(truncated, batch_size=16, truncation=True),
+                )
+                if isinstance(raw, list) and len(raw) == len(sentences):
+                    transformer_results = raw
+            except Exception as exc:
+                logger.warning("Batched sentiment inference failed, using keyword fallback: %s", exc)
+                transformer_results = None
+
+        for idx, sentence in enumerate(sentences):
+            if transformer_results is not None:
+                result = transformer_results[idx] or {}
+                label = str(result.get("label", "")).strip().upper()
+                score = float(result.get("score", 0.0))
+                # Neutral confidence band avoids forcing factual/technical statements into strong polarity
+                if label in ("NEUTRAL", "NEU") or score < 0.72:
+                    neutral_count += 1
+                elif label in ("POSITIVE", "POS"):
+                    positive_count += 1
+                    if score > 0.8:
+                        positive_phrases.append(sentence[:100])
+                elif label in ("NEGATIVE", "NEG"):
+                    negative_count += 1
+                    if score > 0.8:
+                        negative_phrases.append(sentence[:100])
+                else:
+                    neutral_count += 1
+                continue
+
             # Fallback to keyword-based analysis
+            sentence_lower = sentence.lower()
             pos_words = sum(1 for word in self.positive_words if word in sentence_lower)
             neg_words = sum(1 for word in self.negative_words if word in sentence_lower)
-            
+
             if pos_words > neg_words:
                 positive_count += 1
                 if pos_words >= 2:

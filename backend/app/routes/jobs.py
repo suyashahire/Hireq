@@ -56,6 +56,15 @@ def _job_to_response(job: JobDescription) -> JobDescriptionResponse:
         is_active=job.is_active,
         candidates_screened=job.candidates_screened,
         company=job.company,
+        company_logo=job.company_logo,
+        is_external=job.is_external,
+        source_platform=job.source_platform,
+        external_apply_url=job.external_apply_url,
+        is_india=getattr(job, "is_india", False),
+        is_worldwide_remote=getattr(job, "is_worldwide_remote", False),
+        is_freelance=getattr(job, "is_freelance", False),
+        city=getattr(job, "city", None),
+        country=getattr(job, "country", None),
         application_mode=job.application_mode,
         created_at=job.created_at,
     )
@@ -141,6 +150,64 @@ async def list_job_descriptions(
         _job_to_response(job)
         for job in jobs
     ]
+
+
+@router.post("/sync-external")
+async def trigger_external_job_sync(
+    track: str = Query(default="all", regex="^(all|fast|india|remote|freelance|enterprise)$"),
+    limit_per_company: int = Query(default=80, ge=1, le=150),
+    auto_prune: bool = Query(default=True),
+    current_user: User = Depends(require_hr),
+):
+    """
+    Trigger automated synchronization of verified jobs from Greenhouse, Lever, Ashby, Remotive, RemoteOK, Jobicy, and Hacker News.
+    Supports track-based filtering (all, india, remote, freelance) and automated 30-day TTL stale job pruning.
+    """
+    try:
+        from app.services.job_ingestion import job_ingestion_service
+    except ImportError:
+        from backend.app.services.job_ingestion import job_ingestion_service
+
+    result = await job_ingestion_service.sync_all_sources(
+        limit_per_company=limit_per_company,
+        track=track,
+        auto_prune=auto_prune,
+    )
+    return result
+
+
+@router.post("/prune-stale")
+async def trigger_stale_job_prune(
+    days: int = Query(default=30, ge=1, le=365),
+    current_user: User = Depends(require_hr),
+):
+    """
+    Execute TTL garbage collection: transition any external job posting not refreshed
+    or active within `days` days to closed/inactive.
+    """
+    try:
+        from app.services.job_ingestion import job_ingestion_service
+    except ImportError:
+        from backend.app.services.job_ingestion import job_ingestion_service
+
+    result = await job_ingestion_service.prune_stale_external_jobs(days=days)
+    return result
+
+
+@router.get("/sync-status")
+async def get_external_job_sync_status(
+    current_user: User = Depends(require_hr),
+):
+    """
+    Retrieve real-time health and volume metrics for the external job ingestion pipeline.
+    """
+    try:
+        from app.services.job_ingestion import job_ingestion_service
+    except ImportError:
+        from backend.app.services.job_ingestion import job_ingestion_service
+
+    result = await job_ingestion_service.get_sync_status()
+    return result
 
 
 @router.get("/{job_id}", response_model=JobDescriptionResponse)

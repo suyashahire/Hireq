@@ -1,12 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { useRouter } from 'next/navigation';
-import { Briefcase, Sparkles, Cloud, HardDrive, Zap, ArrowRight, ArrowLeft, FileText, Target, Brain, CheckCircle, Users, ShieldCheck, UserCheck } from 'lucide-react';
-import Button from '@/components/ui/Button';
+import { Briefcase, Sparkles, Cloud, HardDrive, ArrowRight, ArrowLeft, FileText, CheckCircle2, ShieldCheck, Zap } from 'lucide-react';
 import { useStore, Job } from '@/store/useStore';
-import { parseJobDescription, screenCandidates } from '@/lib/mockApi'; // offline-mode fallback
+import { parseJobDescription, screenCandidates } from '@/lib/mockApi';
 import * as api from '@/lib/api';
 
 export default function JobDescriptionPage() {
@@ -50,7 +49,7 @@ export default function JobDescriptionPage() {
       let rankedCandidates: typeof resumes = [];
 
       if (useRealApi && isAuthenticated) {
-        setProcessingStep('Creating job description...');
+        setProcessingStep('Creating position requisition...');
         
         const jobResponse = await api.createJobDescription({
           title,
@@ -62,9 +61,8 @@ export default function JobDescriptionPage() {
         requiredSkills = jobResponse.required_skills;
         setExtractedSkills(requiredSkills);
         
-        setProcessingStep('Screening candidates with AI...');
+        setProcessingStep('Evaluating candidates via neural vector screening...');
         
-        // Pass only the resume IDs from the current store to avoid screening old resumes
         const resumeIds = resumes.map(r => r.id);
         const results = await api.screenCandidates(jobResponse.id, resumeIds);
         
@@ -89,7 +87,6 @@ export default function JobDescriptionPage() {
         };
         setJobDescription(jobDesc);
         
-        // Add to jobs array for Jobs page
         const newJob: Job = {
           id: jobResponse.id,
           title,
@@ -98,18 +95,17 @@ export default function JobDescriptionPage() {
           experience,
           status: 'open',
           createdAt: new Date().toISOString(),
-          candidateCount: 0  // Will be incremented by assignCandidateToJob
+          candidateCount: 0
         };
         addJob(newJob);
         setCurrentJobId(newJob.id);
         
-        // Assign all screened candidates to this job
         rankedCandidates.forEach(candidate => {
           assignCandidateToJob(candidate.id, newJob.id);
         });
         
       } else {
-        setProcessingStep('Extracting skills from description...');
+        setProcessingStep('Extracting required skill taxonomies...');
         requiredSkills = await parseJobDescription(description);
         setExtractedSkills(requiredSkills);
         
@@ -123,10 +119,9 @@ export default function JobDescriptionPage() {
         };
         setJobDescription(jobDesc);
 
-        setProcessingStep('Ranking candidates...');
+        setProcessingStep('Ranking candidates against criteria...');
         rankedCandidates = await screenCandidates(resumes, jobDesc);
         
-        // Add to jobs array for Jobs page
         const newJob: Job = {
           id: jobId,
           title,
@@ -135,19 +130,18 @@ export default function JobDescriptionPage() {
           experience,
           status: 'open',
           createdAt: new Date().toISOString(),
-          candidateCount: 0  // Will be incremented by assignCandidateToJob
+          candidateCount: 0
         };
         addJob(newJob);
         setCurrentJobId(newJob.id);
         
-        // Assign all screened candidates to this job
         rankedCandidates.forEach(candidate => {
           assignCandidateToJob(candidate.id, newJob.id);
         });
       }
 
       setFilteredResumes(rankedCandidates);
-      setProcessingStep('Complete!');
+      setProcessingStep('Screening complete. Redirecting...');
 
       setTimeout(() => {
         router.push('/results');
@@ -183,298 +177,211 @@ Requirements:
     setExperience('2+ years');
   };
 
-  const features = [
-    { icon: <Brain className="h-5 w-5" />, title: 'NLP Extraction', desc: 'Extract skills with AI' },
-    { icon: <Target className="h-5 w-5" />, title: 'Semantic Match', desc: 'Deep understanding' },
-    { icon: <Zap className="h-5 w-5" />, title: 'Smart Ranking', desc: 'Weighted scoring' },
-  ];
-
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 transition-colors">
-      {/* Background Elements */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-0 left-1/2 w-96 h-96 bg-gradient-to-br from-purple-500/10 to-pink-500/10 rounded-full blur-3xl"></div>
-        <div className="absolute bottom-0 right-0 w-96 h-96 bg-gradient-to-br from-primary-500/10 to-cyan-500/10 rounded-full blur-3xl"></div>
-      </div>
-
-      <div className="relative max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <div className="min-h-screen bg-[#F8F9FD] dark:bg-[#0C0D12] transition-colors py-10">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
-          className="text-center mb-12"
+          className="mb-8"
         >
-          <motion.div
-            initial={{ scale: 0.9, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ delay: 0.1 }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 text-sm font-medium mb-6"
-          >
-            <Briefcase className="h-4 w-4" />
-            <span>Step 2 of 3</span>
-          </motion.div>
+          <div className="flex items-center gap-2 mb-2">
+            <span className="font-mono text-xs uppercase tracking-wider text-[#71717A] dark:text-[#A1A1AA] flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#18181B] dark:bg-white inline-block" />
+              02 / 03 Requisition Definition
+            </span>
+          </div>
           
-          <h1 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-4">
-            Define <span className="bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">Requirements</span>
+          <h1 className="text-2xl font-bold tracking-tight text-[#18181B] dark:text-white mb-1.5">
+            Define Position Criteria
           </h1>
-          <p className="text-xl text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
-            Enter job details and let AI match candidates to your requirements
+          <p className="text-xs text-[#71717A] dark:text-[#A1A1AA]">
+            Enter job specifications to configure candidate matching and semantic vector scoring
           </p>
         </motion.div>
 
-        {/* Status Cards Row */}
+        {/* Status Indicators Row */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8"
+          transition={{ delay: 0.05 }}
+          className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6"
         >
           {/* Resumes Status */}
-          <div className={`rounded-2xl p-4 border ${
-            resumes.length > 0 
-              ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
-              : 'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800'
-          }`}>
-            <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                resumes.length > 0 
-                  ? 'bg-green-100 dark:bg-green-900/30'
-                  : 'bg-amber-100 dark:bg-amber-900/30'
-              }`}>
-                <FileText className={`h-5 w-5 ${
-                  resumes.length > 0 
-                    ? 'text-green-600 dark:text-green-400'
-                    : 'text-amber-600 dark:text-amber-400'
-                }`} />
-              </div>
-              <div>
-                <p className={`font-semibold ${
-                  resumes.length > 0 
-                    ? 'text-green-800 dark:text-green-300'
-                    : 'text-amber-800 dark:text-amber-300'
-                }`}>
-                  {resumes.length > 0 ? `${resumes.length} Resume${resumes.length > 1 ? 's' : ''} Ready` : 'No Resumes'}
-                </p>
-                <p className={`text-sm ${
-                  resumes.length > 0 
-                    ? 'text-green-600 dark:text-green-400'
-                    : 'text-amber-600 dark:text-amber-400'
-                }`}>
-                  {resumes.length > 0 ? 'Ready for screening' : 'Upload resumes first'}
-                </p>
-              </div>
+          <div className="rounded-2xl p-4 border border-[#E5E7EB] dark:border-[#27272A] bg-white dark:bg-[#12131A] shadow-xs flex items-center gap-3.5">
+            <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${
+              resumes.length > 0 
+                ? 'bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/50 dark:border-emerald-800/30 text-emerald-600 dark:text-emerald-400'
+                : 'bg-amber-50 dark:bg-amber-950/30 border border-amber-200/50 dark:border-amber-800/30 text-amber-600 dark:text-amber-400'
+            }`}>
+              <FileText className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-[#18181B] dark:text-white">
+                {resumes.length > 0 ? `${resumes.length} Candidate Resume${resumes.length > 1 ? 's' : ''} Staged` : 'No Resumes Staged'}
+              </p>
+              <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA]">
+                {resumes.length > 0 ? 'Ready for vector ranking' : 'Ingest candidates prior to screening'}
+              </p>
             </div>
           </div>
 
-          {/* API Status */}
-          <div className={`rounded-2xl p-4 border ${
-            useRealApi && isAuthenticated
-              ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
-              : 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700'
-          }`}>
-            <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                useRealApi && isAuthenticated
-                  ? 'bg-green-100 dark:bg-green-900/30'
-                  : 'bg-gray-100 dark:bg-gray-700'
-              }`}>
-                {useRealApi && isAuthenticated ? (
-                  <Cloud className="h-5 w-5 text-green-600 dark:text-green-400" />
-                ) : (
-                  <HardDrive className="h-5 w-5 text-gray-600 dark:text-gray-400" />
-                )}
-              </div>
-              <div>
-                <p className={`font-semibold ${
-                  useRealApi && isAuthenticated
-                    ? 'text-green-800 dark:text-green-300'
-                    : 'text-gray-800 dark:text-gray-300'
-                }`}>
-                  {useRealApi && isAuthenticated ? 'AI Processing' : 'Local Mode'}
-                </p>
-                <p className={`text-sm ${
-                  useRealApi && isAuthenticated
-                    ? 'text-green-600 dark:text-green-400'
-                    : 'text-gray-600 dark:text-gray-400'
-                }`}>
-                  {useRealApi && isAuthenticated ? 'Sentence-BERT matching' : 'Keyword matching'}
-                </p>
-              </div>
+          {/* Engine Status */}
+          <div className="rounded-2xl p-4 border border-[#E5E7EB] dark:border-[#27272A] bg-white dark:bg-[#12131A] shadow-xs flex items-center gap-3.5">
+            <div className="w-9 h-9 rounded-xl bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-center flex-shrink-0 text-[#18181B] dark:text-white">
+              {useRealApi && isAuthenticated ? (
+                <Cloud className="h-4 w-4" />
+              ) : (
+                <HardDrive className="h-4 w-4" />
+              )}
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-[#18181B] dark:text-white">
+                {useRealApi && isAuthenticated ? 'Live Neural Pipeline' : 'Local Deterministic Matcher'}
+              </p>
+              <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA]">
+                {useRealApi && isAuthenticated ? 'Sentence-BERT embeddings' : 'Heuristic skill taxonomies'}
+              </p>
             </div>
           </div>
         </motion.div>
 
         {/* Main Form Card */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-          className="bg-white dark:bg-gray-900 rounded-3xl shadow-xl border border-gray-200 dark:border-gray-800 overflow-hidden"
+          transition={{ delay: 0.1 }}
+          className="bg-white dark:bg-[#12131A] rounded-2xl shadow-xs border border-[#E5E7EB] dark:border-[#27272A] overflow-hidden mb-6"
         >
-          <form onSubmit={handleSubmit} className="p-8 space-y-6">
-            {/* Job Title */}
-            <div>
-              <label htmlFor="title" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                Job Title *
-              </label>
-              <input
-                type="text"
-                id="title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Senior Software Engineer"
-                className="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 transition-all"
-                required
-              />
-            </div>
-
-            {/* Experience */}
-            <div>
-              <label htmlFor="experience" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                Required Experience
-              </label>
-              <input
-                type="text"
-                id="experience"
-                value={experience}
-                onChange={(e) => setExperience(e.target.value)}
-                placeholder="e.g., 3+ years"
-                className="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 transition-all"
-              />
-            </div>
-
-            {/* Job Description */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label htmlFor="description" className="block text-sm font-semibold text-gray-700 dark:text-gray-300">
-                  Job Description *
+          <form onSubmit={handleSubmit} className="p-6 space-y-5">
+            {/* Job Title & Experience Row */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="md:col-span-2">
+                <label htmlFor="title" className="block text-xs font-semibold uppercase tracking-wider text-[#71717A] dark:text-[#A1A1AA] mb-1.5">
+                  Job Position Title *
                 </label>
-                <motion.button
+                <input
+                  type="text"
+                  id="title"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g., Senior Full Stack Engineer"
+                  className="w-full px-3.5 py-2.5 border border-[#E5E7EB] dark:border-[#27272A] rounded-xl bg-[#F8F9FD] dark:bg-[#18181B] text-xs text-[#18181B] dark:text-white placeholder-[#A1A1AA] focus:outline-none focus:border-[#18181B] dark:focus:border-white transition-all"
+                  required
+                />
+              </div>
+
+              <div>
+                <label htmlFor="experience" className="block text-xs font-semibold uppercase tracking-wider text-[#71717A] dark:text-[#A1A1AA] mb-1.5">
+                  Required Experience
+                </label>
+                <input
+                  type="text"
+                  id="experience"
+                  value={experience}
+                  onChange={(e) => setExperience(e.target.value)}
+                  placeholder="e.g., 3+ years"
+                  className="w-full px-3.5 py-2.5 border border-[#E5E7EB] dark:border-[#27272A] rounded-xl bg-[#F8F9FD] dark:bg-[#18181B] text-xs text-[#18181B] dark:text-white placeholder-[#A1A1AA] focus:outline-none focus:border-[#18181B] dark:focus:border-white transition-all"
+                />
+              </div>
+            </div>
+
+            {/* Job Description Textarea */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="description" className="block text-xs font-semibold uppercase tracking-wider text-[#71717A] dark:text-[#A1A1AA]">
+                  Job Description & Qualifications *
+                </label>
+                <button
                   type="button"
                   onClick={sampleJD}
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/30 rounded-lg hover:bg-purple-100 dark:hover:bg-purple-900/50 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#18181B] dark:text-white bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#27272A] rounded-lg hover:bg-[#F4F4F5] dark:hover:bg-[#27272A] transition-colors"
                 >
-                  <Sparkles className="h-4 w-4" />
-                  <span>Use Sample</span>
-                </motion.button>
+                  <Sparkles className="h-3 w-3" />
+                  <span>Insert Template</span>
+                </button>
               </div>
               <textarea
                 id="description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Paste or type the complete job description including responsibilities, requirements, and qualifications..."
-                rows={10}
-                className="w-full px-4 py-3 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 transition-all"
+                placeholder="Paste or draft the complete requisition requirements, responsibilities, technical stacks, and qualifications..."
+                rows={9}
+                className="w-full px-3.5 py-2.5 border border-[#E5E7EB] dark:border-[#27272A] rounded-xl resize-none bg-[#F8F9FD] dark:bg-[#18181B] text-xs text-[#18181B] dark:text-white placeholder-[#A1A1AA] focus:outline-none focus:border-[#18181B] dark:focus:border-white transition-all font-mono leading-relaxed"
                 required
               />
             </div>
 
-            {/* Application Mode Toggle */}
+            {/* Application Ingestion Mode */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
-                Candidate Portal Applications
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#71717A] dark:text-[#A1A1AA] mb-1">
+                Candidate Ingestion Mode
               </label>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                Choose how to handle applications from candidates who apply through the candidate portal.
+              <p className="text-xs text-[#71717A] dark:text-[#A1A1AA] mb-3">
+                Configure how applications submitted via the candidate portal are admitted into this requisition pipeline.
               </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {/* Auto-include Option */}
-                <motion.button
+                <button
                   type="button"
                   onClick={() => setApplicationMode('auto_include')}
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
-                  className={`relative p-4 rounded-xl border-2 transition-all text-left ${
+                  className={`p-3.5 rounded-xl border transition-all text-left relative ${
                     applicationMode === 'auto_include'
-                      ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                      : 'border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 hover:border-gray-300 dark:hover:border-gray-600'
+                      ? 'border-[#18181B] dark:border-white bg-[#F8F9FD] dark:bg-[#18181B] shadow-xs'
+                      : 'border-[#E5E7EB] dark:border-[#27272A] bg-white dark:bg-[#12131A] hover:border-[#A1A1AA]'
                   }`}
                 >
                   <div className="flex items-start gap-3">
-                    <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                      applicationMode === 'auto_include'
-                        ? 'bg-purple-100 dark:bg-purple-800/50'
-                        : 'bg-gray-100 dark:bg-gray-700'
-                    }`}>
-                      <Zap className={`h-5 w-5 ${
-                        applicationMode === 'auto_include'
-                          ? 'text-purple-600 dark:text-purple-400'
-                          : 'text-gray-500 dark:text-gray-400'
-                      }`} />
+                    <div className="w-8 h-8 rounded-lg bg-[#F4F4F5] dark:bg-[#27272A] flex items-center justify-center flex-shrink-0 text-[#18181B] dark:text-white">
+                      <Zap className="h-4 w-4" />
                     </div>
-                    <div className="flex-1">
-                      <p className={`font-semibold ${
-                        applicationMode === 'auto_include'
-                          ? 'text-purple-800 dark:text-purple-300'
-                          : 'text-gray-800 dark:text-gray-300'
-                      }`}>
-                        Auto-Include
+                    <div className="min-w-0 pr-6">
+                      <p className="text-xs font-semibold text-[#18181B] dark:text-white">
+                        Direct Ingestion
                       </p>
-                      <p className={`text-sm mt-1 ${
-                        applicationMode === 'auto_include'
-                          ? 'text-purple-600 dark:text-purple-400'
-                          : 'text-gray-500 dark:text-gray-400'
-                      }`}>
-                        Automatically screen candidates and include them in results
+                      <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA] mt-0.5 leading-snug">
+                        Automatically evaluate candidates upon portal submission and incorporate directly into ranked results.
                       </p>
                     </div>
                   </div>
                   {applicationMode === 'auto_include' && (
-                    <div className="absolute top-3 right-3">
-                      <CheckCircle className="h-5 w-5 text-purple-500" />
+                    <div className="absolute top-3.5 right-3.5">
+                      <CheckCircle2 className="h-4 w-4 text-[#18181B] dark:text-white" />
                     </div>
                   )}
-                </motion.button>
+                </button>
 
                 {/* Require Approval Option */}
-                <motion.button
+                <button
                   type="button"
                   onClick={() => setApplicationMode('require_approval')}
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
-                  className={`relative p-4 rounded-xl border-2 transition-all text-left ${
+                  className={`p-3.5 rounded-xl border transition-all text-left relative ${
                     applicationMode === 'require_approval'
-                      ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                      : 'border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 hover:border-gray-300 dark:hover:border-gray-600'
+                      ? 'border-[#18181B] dark:border-white bg-[#F8F9FD] dark:bg-[#18181B] shadow-xs'
+                      : 'border-[#E5E7EB] dark:border-[#27272A] bg-white dark:bg-[#12131A] hover:border-[#A1A1AA]'
                   }`}
                 >
                   <div className="flex items-start gap-3">
-                    <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                      applicationMode === 'require_approval'
-                        ? 'bg-purple-100 dark:bg-purple-800/50'
-                        : 'bg-gray-100 dark:bg-gray-700'
-                    }`}>
-                      <ShieldCheck className={`h-5 w-5 ${
-                        applicationMode === 'require_approval'
-                          ? 'text-purple-600 dark:text-purple-400'
-                          : 'text-gray-500 dark:text-gray-400'
-                      }`} />
+                    <div className="w-8 h-8 rounded-lg bg-[#F4F4F5] dark:bg-[#27272A] flex items-center justify-center flex-shrink-0 text-[#18181B] dark:text-white">
+                      <ShieldCheck className="h-4 w-4" />
                     </div>
-                    <div className="flex-1">
-                      <p className={`font-semibold ${
-                        applicationMode === 'require_approval'
-                          ? 'text-purple-800 dark:text-purple-300'
-                          : 'text-gray-800 dark:text-gray-300'
-                      }`}>
-                        Require Approval
+                    <div className="min-w-0 pr-6">
+                      <p className="text-xs font-semibold text-[#18181B] dark:text-white">
+                        Review Gate
                       </p>
-                      <p className={`text-sm mt-1 ${
-                        applicationMode === 'require_approval'
-                          ? 'text-purple-600 dark:text-purple-400'
-                          : 'text-gray-500 dark:text-gray-400'
-                      }`}>
-                        Review each application before including in screening
+                      <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA] mt-0.5 leading-snug">
+                        Hold inbound portal applicants in pending queue for manual recruiter review prior to scoring.
                       </p>
                     </div>
                   </div>
                   {applicationMode === 'require_approval' && (
-                    <div className="absolute top-3 right-3">
-                      <CheckCircle className="h-5 w-5 text-purple-500" />
+                    <div className="absolute top-3.5 right-3.5">
+                      <CheckCircle2 className="h-4 w-4 text-[#18181B] dark:text-white" />
                     </div>
                   )}
-                </motion.button>
+                </button>
               </div>
             </div>
 
@@ -483,15 +390,13 @@ Requirements:
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-2xl p-6 border border-purple-100 dark:border-purple-800"
+                className="bg-[#F8F9FD] dark:bg-[#18181B] rounded-xl p-4 border border-[#E5E7EB] dark:border-[#27272A]"
               >
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
-                    <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  </div>
+                <div className="flex items-center gap-3">
+                  <div className="w-5 h-5 border-2 border-[#E5E7EB] dark:border-[#27272A] border-t-[#18181B] dark:border-t-white rounded-full animate-spin flex-shrink-0" />
                   <div>
-                    <p className="font-semibold text-purple-800 dark:text-purple-300">{processingStep}</p>
-                    <p className="text-sm text-purple-600 dark:text-purple-400">Please wait...</p>
+                    <p className="text-xs font-semibold text-[#18181B] dark:text-white">{processingStep}</p>
+                    <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA]">Computing semantic match weights...</p>
                   </div>
                 </div>
               </motion.div>
@@ -502,17 +407,17 @@ Requirements:
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-green-50 dark:bg-green-900/20 rounded-2xl p-6 border border-green-200 dark:border-green-800"
+                className="bg-emerald-50/50 dark:bg-emerald-950/20 rounded-xl p-4 border border-emerald-200/50 dark:border-emerald-800/30"
               >
-                <div className="flex items-center gap-2 mb-3">
-                  <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" />
-                  <p className="font-semibold text-green-800 dark:text-green-300">Extracted Skills</p>
+                <div className="flex items-center gap-2 mb-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">Extracted Skill Requirements</p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {extractedSkills.map((skill, idx) => (
                     <span
                       key={idx}
-                      className="px-3 py-1.5 bg-green-100 dark:bg-green-800/50 text-green-700 dark:text-green-300 rounded-lg text-sm font-medium"
+                      className="px-2.5 py-1 bg-emerald-100/70 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 rounded-lg text-xs font-mono font-medium"
                     >
                       {skill}
                     </span>
@@ -521,51 +426,27 @@ Requirements:
               </motion.div>
             )}
 
-            {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row justify-between items-center gap-4 pt-4">
-              <motion.button
+            {/* Form Actions */}
+            <div className="flex flex-col sm:flex-row justify-between items-center gap-3 pt-3 border-t border-[#E5E7EB] dark:border-[#27272A]">
+              <button
                 type="button"
                 onClick={() => router.push('/upload-resume')}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className="w-full sm:w-auto px-6 py-3 text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 rounded-xl font-medium hover:bg-gray-200 dark:hover:bg-gray-700 transition-all flex items-center justify-center gap-2"
+                className="w-full sm:w-auto px-4 py-2 text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-white rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5"
               >
-                <ArrowLeft className="h-5 w-5" />
-                Back to Upload
-              </motion.button>
-              <motion.button
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to Document Upload
+              </button>
+              
+              <button
                 type="submit"
                 disabled={!title || !description || resumes.length === 0 || isProcessing}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className="w-full sm:w-auto group px-8 py-3 bg-gradient-to-r from-purple-500 to-pink-600 text-white rounded-xl font-semibold shadow-lg shadow-purple-500/25 hover:shadow-xl hover:shadow-purple-500/30 transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full sm:w-auto px-5 py-2.5 bg-[#18181B] hover:bg-black dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-[#18181B] rounded-xl text-xs font-semibold shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed group"
               >
-                {isProcessing ? 'Processing...' : 'Analyze Candidates'}
-                <ArrowRight className="h-5 w-5 group-hover:translate-x-1 transition-transform" />
-              </motion.button>
+                {isProcessing ? 'Screening Candidates...' : 'Run Vector Evaluation'}
+                <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </button>
             </div>
           </form>
-        </motion.div>
-
-        {/* Feature Cards */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
-          className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4"
-        >
-          {features.map((feature, index) => (
-            <div
-              key={index}
-              className="bg-white dark:bg-gray-900 rounded-2xl p-5 border border-gray-200 dark:border-gray-800"
-            >
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-100 to-pink-100 dark:from-purple-900/30 dark:to-pink-900/30 flex items-center justify-center text-purple-600 dark:text-purple-400 mb-3">
-                {feature.icon}
-              </div>
-              <h3 className="font-semibold text-gray-900 dark:text-white mb-1">{feature.title}</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400">{feature.desc}</p>
-            </div>
-          ))}
         </motion.div>
       </div>
     </div>

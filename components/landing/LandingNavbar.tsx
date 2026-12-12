@@ -1,95 +1,37 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Brain, Menu, X, ChevronDown, ArrowRight } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Brain, Menu, X, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
-
-interface DropdownItem {
-    label: string;
-    href: string;
-    desc?: string;
-}
 
 interface NavItem {
     label: string;
-    items: DropdownItem[];
+    href: string;
 }
 
 const navItems: NavItem[] = [
     {
-        label: 'PLATFORM',
-        items: [
-            { label: 'Recruiter Portal', href: '/login', desc: 'AI-powered hiring for HR teams' },
-            { label: 'Candidate Portal', href: '/candidate/login', desc: 'Find and apply to jobs effortlessly' },
-        ],
+        label: 'Platform',
+        href: '#platform',
     },
     {
-        label: 'DEVELOPERS',
-        items: [
-            { label: 'API Documentation', href: '#models', desc: 'Integrate HireQ into your workflow' },
-            { label: 'SDKs', href: '#models', desc: 'Client libraries for every language' },
-            { label: 'AI Architecture', href: '#platform', desc: 'Models and pipeline overview' },
-            { label: 'Integrations', href: '#platform', desc: 'Connect with your existing tools' },
-        ],
+        label: 'Candidates',
+        href: '#candidates',
     },
     {
-        label: 'BLOGS',
-        items: [
-            { label: 'Engineering', href: '#', desc: 'Behind the AI that powers HireQ' },
-            { label: 'AI in Hiring', href: '#', desc: 'Industry trends and insights' },
-            { label: 'Product Updates', href: '#', desc: 'New features and improvements' },
-            { label: 'Tutorials', href: '#', desc: 'Guides to get the most from HireQ' },
-        ],
+        label: 'AI Engines',
+        href: '#models',
     },
     {
-        label: 'COMPANY',
-        items: [
-            { label: 'About HireQ', href: '#company', desc: 'Our mission and team' },
-            { label: 'Careers', href: '#', desc: 'Join us in building the future' },
-        ],
+        label: 'Workspaces',
+        href: '#portals',
     },
 ];
-
-function DropdownMenu({ items, onClose }: { items: DropdownItem[]; onClose: () => void }) {
-    return (
-        <motion.div
-            initial={{ opacity: 0, y: 8, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 6, scale: 0.98 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="absolute top-full left-1/2 -translate-x-1/2 pt-3 z-50"
-        >
-            <div
-                className="rounded-2xl border shadow-xl overflow-hidden min-w-[260px]"
-                style={{ background: '#fefcf9', borderColor: '#ede5db' }}
-            >
-                <div className="py-2 px-1.5">
-                    {items.map((item) => (
-                        <Link
-                            key={item.label}
-                            href={item.href}
-                            onClick={onClose}
-                            className="flex flex-col gap-0.5 px-4 py-3 rounded-xl hover:bg-[#f5f0eb] transition-colors group"
-                        >
-                            <span className="text-[14px] font-semibold text-gray-900 group-hover:text-gray-700">{item.label}</span>
-                            {item.desc && (
-                                <span className="text-[12px] text-gray-400 leading-snug">{item.desc}</span>
-                            )}
-                        </Link>
-                    ))}
-                </div>
-            </div>
-        </motion.div>
-    );
-}
 
 export default function LandingNavbar() {
     const [scrolled, setScrolled] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
-    const [openDropdown, setOpenDropdown] = useState<string | null>(null);
-    const [mobileExpanded, setMobileExpanded] = useState<string | null>(null);
-    const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
     useEffect(() => {
         const handleScroll = () => setScrolled(window.scrollY > 20);
@@ -97,160 +39,107 @@ export default function LandingNavbar() {
         return () => window.removeEventListener('scroll', handleScroll);
     }, []);
 
-    const handleEnter = (label: string) => {
-        if (timeoutRef.current) clearTimeout(timeoutRef.current);
-        setOpenDropdown(label);
-    };
-
-    const handleLeave = () => {
-        timeoutRef.current = setTimeout(() => setOpenDropdown(null), 150);
-    };
-
     return (
-        <>
-            <motion.nav
-                initial={{ y: -20, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5 }}
-                className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-                    scrolled
-                        ? 'backdrop-blur-xl shadow-[0_1px_0_rgba(0,0,0,0.05)]'
-                        : 'bg-transparent'
-                }`}
-                style={scrolled ? { background: 'rgba(250,248,245,0.9)' } : undefined}
-            >
-                <div className="max-w-7xl mx-auto px-6 lg:px-12">
-                    <div className="flex items-center justify-between h-[72px]">
-                        {/* Logo */}
-                        <Link href="/" className="flex items-center gap-2.5 group">
-                            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-gray-900 to-gray-700 flex items-center justify-center group-hover:scale-105 transition-transform">
-                                <Brain className="h-5 w-5 text-white" />
-                            </div>
-                            <span className="text-[22px] font-bold text-gray-900 tracking-tight">HireQ</span>
-                        </Link>
-
-                        {/* Desktop Nav Items */}
-                        <div className="hidden md:flex items-center gap-0.5">
-                            {navItems.map((item) => (
-                                <div
-                                    key={item.label}
-                                    className="relative"
-                                    onMouseEnter={() => handleEnter(item.label)}
-                                    onMouseLeave={handleLeave}
-                                >
-                                    <button
-                                        className={`flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold tracking-[0.04em] transition-colors rounded-lg ${
-                                            openDropdown === item.label
-                                                ? 'text-gray-900 bg-gray-100/60'
-                                                : 'text-gray-500 hover:text-gray-900 hover:bg-gray-100/40'
-                                        }`}
-                                    >
-                                        {item.label}
-                                        <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${openDropdown === item.label ? 'rotate-180' : ''}`} />
-                                    </button>
-
-                                    <AnimatePresence>
-                                        {openDropdown === item.label && (
-                                            <DropdownMenu items={item.items} onClose={() => setOpenDropdown(null)} />
-                                        )}
-                                    </AnimatePresence>
-                                </div>
-                            ))}
-                        </div>
-
-                        {/* Desktop CTA */}
-                        <div className="hidden md:flex items-center gap-3">
-                            <Link
-                                href="/login"
-                                className="px-5 py-2.5 text-[14px] font-semibold text-white bg-gray-900 rounded-full hover:bg-gray-800 transition-all hover:shadow-lg hover:shadow-gray-900/20 active:scale-[0.97]"
-                            >
-                                Recruiter Portal
-                            </Link>
-                            <Link
-                                href="/candidate/login"
-                                className="px-5 py-2.5 text-[14px] font-semibold text-gray-700 border rounded-full hover:border-gray-300 transition-all active:scale-[0.97]"
-                                style={{ background: '#fefcf9', borderColor: '#ede5db' }}
-                            >
-                                Candidate Portal
-                            </Link>
-                        </div>
-
-                        {/* Mobile burger */}
-                        <button
-                            onClick={() => setMobileOpen(!mobileOpen)}
-                            className="md:hidden p-2 rounded-lg hover:bg-gray-100 transition-colors"
-                        >
-                            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-                        </button>
+        <header
+            className={`sticky top-0 z-40 w-full transition-all duration-200 ${
+                scrolled
+                    ? 'bg-white/95 backdrop-blur-md border-b border-[#E5E7EB] shadow-[0_1px_3px_0_rgba(0,0,0,0.04)]'
+                    : 'bg-white/90 backdrop-blur-sm border-b border-[#E5E7EB]/80'
+            }`}
+        >
+            <div className="max-w-7xl mx-auto px-6 lg:px-12 h-[68px] flex items-center justify-between gap-4">
+                
+                {/* Brand / Logo */}
+                <Link href="/" className="flex items-center gap-2 group shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-[#18181B] flex items-center justify-center text-white shadow-sm transition-transform group-hover:scale-105">
+                        <Brain className="h-4 w-4 text-white" />
                     </div>
-                </div>
-            </motion.nav>
+                    <span className="text-[20px] font-bold text-[#18181B] tracking-tight">
+                        hireq
+                    </span>
+                </Link>
 
-            {/* Mobile Menu */}
+                {/* Desktop Navigation Links */}
+                <nav className="hidden lg:flex items-center gap-2">
+                    {navItems.map((item) => (
+                        <Link
+                            key={item.label}
+                            href={item.href}
+                            className="flex items-center gap-1 px-3.5 py-1.5 rounded-full text-[13px] font-medium text-[#52525B] hover:text-[#18181B] hover:bg-black/5 transition-all whitespace-nowrap"
+                        >
+                            <span>{item.label}</span>
+                        </Link>
+                    ))}
+                </nav>
+
+                {/* Right Action Cluster */}
+                <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+                    <Link
+                        href="/login"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-medium text-white bg-[#18181B] hover:bg-[#27272A] shadow-sm transition-all hover:shadow active:scale-[0.98] whitespace-nowrap"
+                    >
+                        <span>Recruiter Portal</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                    <Link
+                        href="/candidate/login"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-medium text-[#18181B] bg-white border border-[#E5E7EB] hover:border-[#3559E0] hover:text-[#3559E0] transition-all shadow-2xs active:scale-[0.98] whitespace-nowrap"
+                    >
+                        <span>Candidate Portal</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                </div>
+
+                {/* Mobile & Tablet Menu Button */}
+                <button
+                    onClick={() => setMobileOpen(!mobileOpen)}
+                    className="lg:hidden p-2 text-[#18181B] rounded-lg hover:bg-black/5 transition-colors"
+                    aria-label="Toggle Menu"
+                >
+                    {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+                </button>
+            </div>
+
+            {/* Mobile & Tablet Dropdown Panel */}
             <AnimatePresence>
                 {mobileOpen && (
                     <motion.div
-                        initial={{ opacity: 0, y: -10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                        className="fixed inset-x-0 top-[72px] z-40 bg-white/95 backdrop-blur-xl border-b border-gray-100 shadow-xl md:hidden max-h-[calc(100vh-72px)] overflow-y-auto"
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        className="lg:hidden bg-white border-b border-[#E5E7EB] px-6 py-5 shadow-lg overflow-hidden"
                     >
-                        <div className="px-6 py-5 space-y-1">
+                        <div className="flex flex-col space-y-3">
                             {navItems.map((item) => (
-                                <div key={item.label}>
-                                    <button
-                                        onClick={() => setMobileExpanded(mobileExpanded === item.label ? null : item.label)}
-                                        className="flex items-center justify-between w-full px-4 py-3 text-[14px] font-semibold text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-xl transition-colors tracking-wide"
-                                    >
-                                        {item.label}
-                                        <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${mobileExpanded === item.label ? 'rotate-180' : ''}`} />
-                                    </button>
-                                    <AnimatePresence>
-                                        {mobileExpanded === item.label && (
-                                            <motion.div
-                                                initial={{ height: 0, opacity: 0 }}
-                                                animate={{ height: 'auto', opacity: 1 }}
-                                                exit={{ height: 0, opacity: 0 }}
-                                                transition={{ duration: 0.2 }}
-                                                className="overflow-hidden"
-                                            >
-                                                <div className="pl-6 pb-2 space-y-0.5">
-                                                    {item.items.map((sub) => (
-                                                        <Link
-                                                            key={sub.label}
-                                                            href={sub.href}
-                                                            onClick={() => setMobileOpen(false)}
-                                                            className="block px-4 py-2.5 text-[14px] text-gray-500 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-colors"
-                                                        >
-                                                            {sub.label}
-                                                        </Link>
-                                                    ))}
-                                                </div>
-                                            </motion.div>
-                                        )}
-                                    </AnimatePresence>
-                                </div>
+                                <Link
+                                    key={item.label}
+                                    href={item.href}
+                                    onClick={() => setMobileOpen(false)}
+                                    className="text-[15px] font-medium text-[#18181B] py-1.5 hover:text-[#3559E0]"
+                                >
+                                    {item.label}
+                                </Link>
                             ))}
-                            <div className="pt-4 space-y-3 border-t border-gray-100 mt-3">
+                            <div className="pt-4 border-t border-[#E5E7EB] flex flex-col gap-2.5">
                                 <Link
                                     href="/login"
                                     onClick={() => setMobileOpen(false)}
-                                    className="block w-full text-center px-5 py-3 text-[14px] font-semibold text-white bg-gray-900 rounded-full"
+                                    className="w-full text-center py-2.5 rounded-full text-[14px] font-medium text-white bg-[#18181B]"
                                 >
-                                    Recruiter Portal
+                                    Recruiter Portal →
                                 </Link>
                                 <Link
                                     href="/candidate/login"
                                     onClick={() => setMobileOpen(false)}
-                                    className="block w-full text-center px-5 py-3 text-[14px] font-semibold text-gray-700 bg-white border border-gray-200 rounded-full"
+                                    className="w-full text-center py-2.5 rounded-full text-[14px] font-medium text-[#18181B] bg-white border border-[#E5E7EB]"
                                 >
-                                    Candidate Portal
+                                    Candidate Portal →
                                 </Link>
                             </div>
                         </div>
                     </motion.div>
                 )}
             </AnimatePresence>
-        </>
+        </header>
     );
 }

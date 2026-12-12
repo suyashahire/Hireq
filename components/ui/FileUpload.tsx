@@ -2,7 +2,7 @@
 
 import { useCallback, useState, useRef } from 'react';
 import { Upload, X, FileText } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 
 interface FileUploadProps {
   onFilesSelected: (files: File[]) => void;
@@ -82,17 +82,21 @@ export default function FileUpload({
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
-        className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
+        className={`border-2 border-dashed rounded-2xl p-10 text-center transition-all ${
           isDragging
-            ? 'border-primary-500 bg-primary-50'
-            : 'border-gray-300 hover:border-primary-400'
+            ? 'border-[#18181B] dark:border-white bg-[#F4F4F5] dark:bg-[#1F202B]'
+            : 'border-[#E5E7EB] dark:border-[#27272A] bg-[#F8F9FD]/60 dark:bg-[#14151E]/60 hover:border-[#D1D5DB] dark:hover:border-[#3F3F46]'
         }`}
       >
-        <Upload className={`mx-auto h-12 w-12 mb-4 ${isDragging ? 'text-primary-500' : 'text-gray-400'}`} />
-        <p className="text-lg font-medium text-gray-700 mb-2">
-          {isDragging ? 'Drop files here' : 'Drag & drop files here'}
+        <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#1E202E] border border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-center mx-auto mb-3 shadow-xs">
+          <Upload className={`h-5 w-5 ${isDragging ? 'text-[#18181B] dark:text-white' : 'text-[#71717A] dark:text-[#A1A1AA]'}`} />
+        </div>
+        <p className="text-sm font-semibold text-[#18181B] dark:text-white">
+          {isDragging ? 'Drop candidate files to ingest' : 'Drag & drop resume files here'}
         </p>
-        <p className="text-sm text-gray-500 mb-4">or</p>
+        <p className="text-xs text-[#71717A] dark:text-[#A1A1AA] mt-1">
+          Supports bulk ingestion of candidate documents
+        </p>
         
         <input
           ref={fileInputRef}
@@ -102,21 +106,23 @@ export default function FileUpload({
           onChange={(e) => handleFiles(e.target.files)}
           className="hidden"
         />
-        <button
-          type="button"
-          onClick={handleBrowseClick}
-          className="px-4 py-2 bg-primary-600 text-white rounded-lg cursor-pointer hover:bg-primary-700 transition-colors"
-        >
-          Browse Files
-        </button>
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={handleBrowseClick}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#18181B] hover:bg-black dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-[#18181B] rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer"
+          >
+            Browse Files
+          </button>
+        </div>
         
-        <p className="text-xs text-gray-400 mt-4">
-          Supported formats: {accept} (Max size: {maxSize}MB)
+        <p className="text-[11px] text-[#A1A1AA] dark:text-[#71717A] mt-3">
+          Accepted: {accept} &middot; Max size: {maxSize}MB per file
         </p>
       </div>
 
       {error && (
-        <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+        <div className="mt-3 p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/40 rounded-xl text-rose-700 dark:text-rose-300 text-xs font-medium">
           {error}
         </div>
       )}
@@ -129,30 +135,36 @@ export default function FileUpload({
             exit={{ opacity: 0, height: 0 }}
             className="mt-4 space-y-2"
           >
-            <p className="text-sm font-medium text-gray-700">Selected files:</p>
-            {files.map((file, index) => (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
-                className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
-              >
-                <div className="flex items-center space-x-3">
-                  <FileText className="h-5 w-5 text-primary-600" />
-                  <div>
-                    <p className="text-sm font-medium text-gray-900">{file.name}</p>
-                    <p className="text-xs text-gray-500">{(file.size / 1024).toFixed(2)} KB</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => removeFile(index)}
-                  className="text-red-500 hover:text-red-700 transition-colors"
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#71717A] dark:text-[#A1A1AA]">
+              Selected Documents ({files.length}):
+            </p>
+            <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
+              {files.map((file, index) => (
+                <motion.div
+                  key={index}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  className="flex items-center justify-between p-3 bg-white dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#27272A] rounded-xl"
                 >
-                  <X className="h-5 w-5" />
-                </button>
-              </motion.div>
-            ))}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-[#F4F4F5] dark:bg-[#27272A] flex items-center justify-center text-[#71717A] dark:text-[#A1A1AA] flex-shrink-0">
+                      <FileText className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-[#18181B] dark:text-white truncate max-w-xs">{file.name}</p>
+                      <p className="text-[11px] font-mono text-[#71717A] dark:text-[#A1A1AA]">{(file.size / 1024).toFixed(1)} KB</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => removeFile(index)}
+                    className="p-1 rounded-lg text-[#A1A1AA] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </motion.div>
+              ))}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

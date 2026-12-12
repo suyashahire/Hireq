@@ -9,6 +9,9 @@ from datetime import datetime, timezone
 from enum import Enum
 
 
+PUBLIC_JOB_FILTER = {"status": "open", "is_active": True}
+
+
 class ApplicationMode(str, Enum):
     """Controls how candidate portal applications are handled."""
     AUTO_INCLUDE = "auto_include"       # Automatically screen and include in results
@@ -45,6 +48,18 @@ class JobDescription(Document):
     company: Optional[str] = None
     company_logo: Optional[str] = None
     
+    # External job ingestion attributes
+    is_external: bool = Field(default=False)
+    source_platform: Optional[str] = None  # greenhouse, lever, ashby, remoteok, etc.
+    external_apply_url: Optional[str] = None
+    external_id: Optional[str] = None
+    fingerprint: Optional[str] = None
+    is_india: bool = Field(default=False)
+    is_worldwide_remote: bool = Field(default=False)
+    is_freelance: bool = Field(default=False)
+    city: Optional[str] = None
+    country: Optional[str] = None
+    
     # Timestamps
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -55,6 +70,13 @@ class JobDescription(Document):
             "user_id",
             "is_active",
             "created_at",
+            "is_external",
+            "source_platform",
+            "fingerprint",
+            "external_id",
+            "is_india",
+            "is_worldwide_remote",
+            "is_freelance",
         ]
     
     class Config:
@@ -98,6 +120,16 @@ class JobDescriptionResponse(BaseModel):
     is_active: bool
     candidates_screened: int
     company: Optional[str] = None
+    company_logo: Optional[str] = None
+    is_external: bool = False
+    source_platform: Optional[str] = None
+    external_apply_url: Optional[str] = None
+    is_india: bool = False
+    is_worldwide_remote: bool = False
+    is_freelance: bool = False
+    city: Optional[str] = None
+    country: Optional[str] = None
+    match_score: Optional[int] = None
     application_mode: ApplicationMode = ApplicationMode.REQUIRE_APPROVAL
     created_at: datetime
     
@@ -123,4 +155,15 @@ class JobDescriptionUpdate(BaseModel):
 class ScreeningRequest(BaseModel):
     """Request for screening candidates against a job."""
     resume_ids: List[str] = []  # If empty, screen all resumes
+
+
+class PaginatedJobsFeedResponse(BaseModel):
+    """Server-side paginated and faceted jobs response for candidate discovery."""
+    jobs: List[JobDescriptionResponse]
+    total: int
+    page: int
+    limit: int
+    total_pages: int
+    counts: dict
+    facets: dict
 

@@ -17,8 +17,9 @@ export default function CandidateLayout({
   const { user, isAuthenticated, isHydrated } = useStore();
   const [isChecking, setIsChecking] = useState(true);
 
-  // Login page doesn't require auth
+  // Login page and external job browsing routes don't require auth
   const isLoginPage = pathname === '/candidate/login';
+  const isPublicJobsPage = pathname === '/candidate/jobs' || pathname.startsWith('/candidate/jobs/');
 
   useEffect(() => {
     // Wait for store to hydrate
@@ -26,11 +27,17 @@ export default function CandidateLayout({
 
     // Login page is always accessible
     if (isLoginPage) {
-      // If already authenticated as candidate, redirect to dashboard
+      // If already authenticated as candidate, redirect to home
       if (isAuthenticated && user?.role === 'candidate') {
         router.push('/candidate');
         return;
       }
+      setIsChecking(false);
+      return;
+    }
+
+    // Guests can browse external jobs and view external job descriptions
+    if (!isAuthenticated && isPublicJobsPage) {
       setIsChecking(false);
       return;
     }
@@ -41,23 +48,27 @@ export default function CandidateLayout({
       return;
     }
 
-    // Verify user is a candidate
-    if (user?.role !== 'candidate') {
-      // Redirect HR/Admin to their portal
-      router.push('/dashboard');
+    // If authenticated user is explicitly HR/Admin, redirect to their recruiter portal
+    if (user && user.role !== 'candidate') {
+      router.push('/recruiter/dashboard');
+      return;
+    }
+
+    // If authenticated but user identity is not yet available, keep checking
+    if (!user) {
       return;
     }
 
     setIsChecking(false);
-  }, [isAuthenticated, user, router, pathname, isHydrated, isLoginPage]);
+  }, [isAuthenticated, user, router, pathname, isHydrated, isLoginPage, isPublicJobsPage]);
 
-  // Show loading while checking auth
+  // Show lightweight structural shell while checking auth to prevent flicker
   if (!isHydrated || (isChecking && !isLoginPage)) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-candidate-50 to-cyan-50 dark:from-gray-950 dark:to-gray-900 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-candidate-600 mx-auto" />
-          <p className="mt-4 text-gray-600 dark:text-gray-400">Loading...</p>
+      <div className="candidate-portal min-h-screen bg-[#F6F5F0] dark:bg-[#1E1E1E]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-6">
+          <div className="h-14 rounded-2xl bg-[#FCFBF9] dark:bg-[#262626] border border-[#EBE8E1] dark:border-[#363636]" />
+          <div className="h-44 rounded-3xl bg-white dark:bg-[#262626] border border-[#E5E7EB] dark:border-[#363636]" />
         </div>
       </div>
     );
@@ -66,20 +77,20 @@ export default function CandidateLayout({
   // Render login page without navbar/footer
   if (isLoginPage) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-candidate-50 to-cyan-50 dark:from-gray-950 dark:to-gray-900">
+      <div className="candidate-portal min-h-screen bg-[#F6F5F0] dark:bg-[#1E1E1E]">
         {children}
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-candidate-50 to-cyan-50 dark:from-gray-950 dark:to-gray-900">
+    <div className="candidate-portal min-h-screen bg-[#F6F5F0] dark:bg-[#1E1E1E] flex flex-col">
       <CandidateNavbar />
-      <main className="min-h-[calc(100vh-200px)]">
+      <main className="flex-1">
         {children}
       </main>
       <CandidateFooter />
-      <CandidateChatBot />
+      {isAuthenticated && user ? <CandidateChatBot /> : null}
     </div>
   );
 }

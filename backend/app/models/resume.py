@@ -4,7 +4,7 @@ Resume model for storing parsed resume data.
 
 from beanie import Document, Link
 from pydantic import BaseModel, EmailStr, Field
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from datetime import datetime, timezone
 
 
@@ -16,6 +16,7 @@ class ParsedResumeData(BaseModel):
     skills: List[str] = []
     education: str = ""
     experience: str = ""
+    projects: List[str] = []
     summary: Optional[str] = None
     certifications: List[str] = []
     languages: List[str] = []
@@ -42,9 +43,12 @@ class Resume(Document):
     is_primary: bool = Field(default=False)  # The active resume used for applications
     version_number: int = Field(default=1)  # For ordering versions
     
-    # Processing status
+    # Processing status & ATS structural metadata
     is_parsed: bool = Field(default=False)
     parse_error: Optional[str] = None
+    low_resume_confidence: bool = Field(default=False)
+    confidence_warnings: List[str] = Field(default_factory=list)
+    layout_metadata: Dict[str, Any] = Field(default_factory=dict)
     
     # Timestamps
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -86,6 +90,9 @@ class ResumeUploadResponse(BaseModel):
     version_label: Optional[str] = None
     is_primary: bool = False
     version_number: int = 1
+    low_resume_confidence: bool = False
+    confidence_warnings: List[str] = []
+    layout_metadata: Dict[str, Any] = {}
     created_at: datetime
     
     class Config:
@@ -102,6 +109,9 @@ class ResumeListResponse(BaseModel):
     is_primary: bool = False
     version_number: int = 1
     file_size: int = 0
+    low_resume_confidence: bool = False
+    confidence_warnings: List[str] = []
+    layout_metadata: Dict[str, Any] = {}
     created_at: datetime
     updated_at: Optional[datetime] = None
     
@@ -119,6 +129,9 @@ class ResumeVersionResponse(BaseModel):
     version_number: int = 1
     parsed_data: ParsedResumeData
     is_parsed: bool
+    low_resume_confidence: bool = False
+    confidence_warnings: List[str] = []
+    layout_metadata: Dict[str, Any] = {}
     created_at: datetime
     updated_at: datetime
     

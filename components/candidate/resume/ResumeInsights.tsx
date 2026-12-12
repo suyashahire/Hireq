@@ -1,37 +1,62 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import { Sparkles, Target, FileCheck, CheckCircle2 } from 'lucide-react';
+import { motion } from 'motion/react';
+import { Sparkles, Target, FileCheck, CheckCircle2, AlertCircle } from 'lucide-react';
 import { getResumeInsights, optimizeResumeWithAI, checkATSCompatibility } from '@/lib/api';
 
-const CARD_CLASS =
-  'rounded-xl border border-gray-200/60 dark:border-gray-700/60 bg-white/70 dark:bg-gray-900/70 backdrop-blur-md shadow-sm';
-
-export default function ResumeInsights({ resumeId }: { resumeId?: string }) {
+export default function ResumeInsights({
+  resumeId,
+  className = '',
+}: {
+  resumeId?: string;
+  className?: string;
+}) {
   const [score, setScore] = useState<number | null>(null);
   const [keywordCoverage, setKeywordCoverage] = useState<number | null>(null);
   const [formattingHealth, setFormattingHealth] = useState<number | null>(null);
   const [optimizing, setOptimizing] = useState(false);
   const [optimized, setOptimized] = useState<string | null>(null);
   const [optSummary, setOptSummary] = useState<string | null>(null);
+  const [optError, setOptError] = useState<string | null>(null);
   const [atsScore, setAtsScore] = useState<number | null>(null);
   const [atsIssues, setAtsIssues] = useState<string[] | null>(null);
+  const [atsError, setAtsError] = useState<string | null>(null);
   const [atsLoading, setAtsLoading] = useState(false);
 
   useEffect(() => {
-    if (!resumeId) return;
+    setOptimized(null);
+    setOptSummary(null);
+    setOptError(null);
+    setAtsScore(null);
+    setAtsIssues(null);
+    setAtsError(null);
+
+    if (!resumeId) {
+      setScore(null);
+      setKeywordCoverage(null);
+      setFormattingHealth(null);
+      return;
+    }
+
+    let active = true;
     getResumeInsights(resumeId)
       .then((data) => {
+        if (!active) return;
         setScore(data.match_score ?? null);
         setKeywordCoverage(data.keyword_coverage ?? null);
         setFormattingHealth(data.formatting_health ?? null);
       })
       .catch(() => {
+        if (!active) return;
         setScore(null);
         setKeywordCoverage(null);
         setFormattingHealth(null);
       });
+
+    return () => {
+      active = false;
+    };
   }, [resumeId]);
 
   const handleOptimize = async () => {
@@ -39,13 +64,13 @@ export default function ResumeInsights({ resumeId }: { resumeId?: string }) {
     setOptimizing(true);
     setOptimized(null);
     setOptSummary(null);
+    setOptError(null);
     try {
       const data = await optimizeResumeWithAI(resumeId);
       setOptimized(data.improved_text);
       setOptSummary(data.summary);
-    } catch {
-      setOptimized('Failed to optimize resume.');
-      setOptSummary(null);
+    } catch (err: unknown) {
+      setOptError(err instanceof Error && err.message ? err.message : 'Failed to optimize resume.');
     } finally {
       setOptimizing(false);
     }
@@ -56,13 +81,13 @@ export default function ResumeInsights({ resumeId }: { resumeId?: string }) {
     setAtsLoading(true);
     setAtsScore(null);
     setAtsIssues(null);
+    setAtsError(null);
     try {
       const data = await checkATSCompatibility(resumeId);
       setAtsScore(data.ats_score);
-      setAtsIssues(data.issues);
-    } catch {
-      setAtsScore(null);
-      setAtsIssues(['Failed to check ATS compatibility.']);
+      setAtsIssues(data.issues || []);
+    } catch (err: unknown) {
+      setAtsError(err instanceof Error && err.message ? err.message : 'Failed to check ATS compatibility.');
     } finally {
       setAtsLoading(false);
     }
@@ -73,84 +98,118 @@ export default function ResumeInsights({ resumeId }: { resumeId?: string }) {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.1 }}
-      className={CARD_CLASS}
+      className={`rounded-2xl border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#262626] shadow-sm p-5 sm:p-6 flex flex-col justify-between ${className}`}
     >
-      <div className="p-5">
-        <h3 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2 mb-4">
-          <Sparkles className="h-5 w-5 text-candidate-500 dark:text-candidate-400" />
-          AI Resume Insights
-        </h3>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-          Upload a resume to see match score, keyword coverage, and formatting tips.
-        </p>
-
-        <div className="space-y-3 mb-5">
-          <div className="flex items-center justify-between p-3 rounded-xl bg-gray-50/80 dark:bg-gray-800/50 border border-gray-200/50 dark:border-gray-700/50">
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-2">
-              <Target className="h-4 w-4 text-candidate-500" />
-              Match score
-            </span>
-            <span className="text-sm font-semibold text-gray-900 dark:text-white">
-              {score != null ? `${score}%` : '—'}
-            </span>
-          </div>
-          <div className="flex items-center justify-between p-3 rounded-xl bg-gray-50/80 dark:bg-gray-800/50 border border-gray-200/50 dark:border-gray-700/50">
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-2">
-              <FileCheck className="h-4 w-4 text-candidate-500" />
-              Keyword coverage
-            </span>
-            <span className="text-sm font-semibold text-gray-900 dark:text-white">
-              {keywordCoverage != null ? `${keywordCoverage}%` : '—'}
-            </span>
-          </div>
-          <div className="flex items-center justify-between p-3 rounded-xl bg-gray-50/80 dark:bg-gray-800/50 border border-gray-200/50 dark:border-gray-700/50">
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-candidate-500" />
-              Formatting health
-            </span>
-            <span className="text-sm font-semibold text-gray-900 dark:text-white">
-              {formattingHealth != null ? `${formattingHealth}%` : '—'}
-            </span>
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <button
-            type="button"
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-candidate-500 hover:bg-candidate-600 dark:bg-candidate-600 dark:hover:bg-candidate-500 text-white shadow-sm shadow-candidate-500/20 transition-colors"
-            onClick={handleOptimize}
-            disabled={optimizing || !resumeId}
-          >
+      <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#E5E7EB] dark:border-[#363636]">
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 rounded-lg bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#363636] flex items-center justify-center text-[#18181B] dark:text-[#EDEDED]">
             <Sparkles className="h-4 w-4" />
-            {optimizing ? 'Optimizing…' : 'Optimize resume with AI'}
-          </button>
-          {optimized && (
-            <div className="mt-2 p-3 rounded-xl bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800">
-              <div className="text-xs text-gray-700 dark:text-gray-200 mb-1 font-semibold">AI Suggestions:</div>
-              <div className="text-xs text-gray-800 dark:text-gray-100 whitespace-pre-line">{optimized}</div>
-              {optSummary && <div className="text-xs text-green-700 dark:text-green-400 mt-1">{optSummary}</div>}
-            </div>
-          )}
-          <button
-            type="button"
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-            onClick={handleATS}
-            disabled={atsLoading || !resumeId}
-          >
-            {atsLoading ? 'Checking…' : 'Check ATS compatibility'}
-          </button>
-          {atsScore !== null && (
-            <div className="mt-2 p-3 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
-              <div className="text-xs text-gray-700 dark:text-gray-200 mb-1 font-semibold">ATS Compatibility:</div>
-              <div className="text-xs text-blue-800 dark:text-blue-100">Score: {atsScore}%</div>
-              {atsIssues && atsIssues.length > 0 && (
-                <ul className="text-xs text-blue-700 dark:text-blue-300 mt-1 list-disc pl-4">
-                  {atsIssues.map((issue, i) => <li key={i}>{issue}</li>)}
-                </ul>
-              )}
-            </div>
-          )}
+          </div>
+          <div>
+            <h3 className="font-semibold text-sm text-[#18181B] dark:text-[#EDEDED]">
+              Resume Insights & Keyword Health
+            </h3>
+            <p className="text-[11px] text-[#71717A] dark:text-[#9F9F9F]">Overview of your match score and keyword coverage</p>
+          </div>
         </div>
+      </div>
+
+      <p className="text-xs text-[#71717A] dark:text-[#9F9F9F] mb-4">
+        Key metrics across keyword density, parser readability, and formatting health.
+      </p>
+
+      <div className="space-y-2 mb-5">
+        <div className="flex items-center justify-between p-3 rounded-xl bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#363636]">
+          <span className="text-xs font-medium text-[#71717A] dark:text-[#9F9F9F] flex items-center gap-2">
+            <Target className="h-3.5 w-3.5 text-[#18181B] dark:text-[#EDEDED]" />
+            Match score
+          </span>
+          <span className="font-mono text-xs font-semibold text-[#18181B] dark:text-[#EDEDED]">
+            {score != null ? `${score}%` : '—'}
+          </span>
+        </div>
+        <div className="flex items-center justify-between p-3 rounded-xl bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#363636]">
+          <span className="text-xs font-medium text-[#71717A] dark:text-[#9F9F9F] flex items-center gap-2">
+            <FileCheck className="h-3.5 w-3.5 text-[#18181B] dark:text-[#EDEDED]" />
+            Keyword coverage
+          </span>
+          <span className="font-mono text-xs font-semibold text-[#18181B] dark:text-[#EDEDED]">
+            {keywordCoverage != null ? `${keywordCoverage}%` : '—'}
+          </span>
+        </div>
+        <div className="flex items-center justify-between p-3 rounded-xl bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#363636]">
+          <span className="text-xs font-medium text-[#71717A] dark:text-[#9F9F9F] flex items-center gap-2">
+            <CheckCircle2 className="h-3.5 w-3.5 text-[#18181B] dark:text-[#EDEDED]" />
+            Formatting health
+          </span>
+          <span className="font-mono text-xs font-semibold text-[#18181B] dark:text-[#EDEDED]">
+            {formattingHealth != null ? `${formattingHealth}%` : '—'}
+          </span>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <button
+          type="button"
+          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-medium bg-[#18181B] text-white hover:bg-black dark:bg-[#FAFAFA] dark:text-[#18181B] dark:hover:bg-white transition-all shadow-sm disabled:opacity-50"
+          onClick={handleOptimize}
+          disabled={optimizing || !resumeId}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          {optimizing ? 'Generating Optimized Text…' : 'Optimize Resume with AI'}
+        </button>
+
+        {optError && (
+          <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/40 flex items-start gap-2 text-xs text-rose-700 dark:text-rose-300">
+            <AlertCircle className="h-3.5 w-3.5 flex-shrink-0 mt-0.5" />
+            <span>{optError}</span>
+          </div>
+        )}
+
+        {optimized && (
+          <div className="p-3.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/50 dark:border-emerald-800/40">
+            <div className="font-mono text-[11px] uppercase tracking-wider text-emerald-800 dark:text-emerald-300 mb-1 font-semibold">
+              AI Optimization Recommendations:
+            </div>
+            <div className="text-xs text-[#18181B] dark:text-[#EDEDED] whitespace-pre-line leading-relaxed">{optimized}</div>
+            {optSummary && <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-2 font-mono">{optSummary}</div>}
+          </div>
+        )}
+
+        <button
+          type="button"
+          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-medium border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#262626] text-[#18181B] dark:text-[#EDEDED] hover:bg-[#F8F9FD] dark:hover:bg-[#18181B] transition-colors disabled:opacity-50"
+          onClick={handleATS}
+          disabled={atsLoading || !resumeId}
+        >
+          {atsLoading ? 'Verifying Parser...' : 'Verify ATS Compatibility'}
+        </button>
+
+        {atsError && (
+          <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/40 flex items-start gap-2 text-xs text-rose-700 dark:text-rose-300">
+            <AlertCircle className="h-3.5 w-3.5 flex-shrink-0 mt-0.5" />
+            <span>{atsError}</span>
+          </div>
+        )}
+
+        {atsScore !== null && (
+          <div className="p-3.5 rounded-xl bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#363636]">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#71717A] dark:text-[#9F9F9F]">ATS Score</span>
+              <span className="font-mono text-xs font-semibold text-[#18181B] dark:text-[#EDEDED]">{atsScore}%</span>
+            </div>
+            {atsIssues && atsIssues.length > 0 && (
+              <ul className="text-xs text-[#71717A] dark:text-[#9F9F9F] space-y-1 mt-2">
+                {atsIssues.map((issue, i) => (
+                  <li key={i} className="flex items-start gap-1.5">
+                    <span className="text-[#18181B] dark:text-[#EDEDED] font-mono">•</span>
+                    <span>{issue}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
     </motion.div>
   );

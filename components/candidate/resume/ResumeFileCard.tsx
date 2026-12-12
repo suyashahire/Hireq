@@ -1,10 +1,7 @@
 'use client';
 
-import { motion } from 'framer-motion';
-import { FileText, Eye, Upload, Trash2, Clock } from 'lucide-react';
-
-const CARD_CLASS =
-  'rounded-xl border border-gray-200/60 dark:border-gray-700/60 bg-white/70 dark:bg-gray-900/70 backdrop-blur-md shadow-sm transition-all duration-200 hover:border-candidate-400/40 dark:hover:border-candidate-500/40 hover:shadow-md';
+import { motion } from 'motion/react';
+import { FileText, Eye, Upload, Trash2, Clock, Star, AlertTriangle } from 'lucide-react';
 
 export interface ResumeFileData {
   id?: string;
@@ -14,14 +11,27 @@ export interface ResumeFileData {
   uploaded_at?: string;
   created_at?: string;
   updated_at?: string;
+  is_parsed?: boolean;
+  low_resume_confidence?: boolean;
+  confidence_warnings?: string[];
+  layout_metadata?: {
+    file_ext?: string;
+    page_count?: number;
+    has_tables?: boolean;
+    is_multi_column?: boolean;
+    word_count?: number;
+  };
 }
 
 interface ResumeFileCardProps {
   resume: ResumeFileData;
+  isPrimary?: boolean;
   onView?: () => void;
   onReplace?: () => void;
+  onSetPrimary?: () => void;
   onDelete?: () => void;
   isDeleting?: boolean;
+  className?: string;
 }
 
 function formatFileSize(bytes: number | undefined): string {
@@ -46,10 +56,13 @@ function formatDate(dateString: string | undefined): string {
 
 export default function ResumeFileCard({
   resume,
+  isPrimary = false,
   onView,
   onReplace,
+  onSetPrimary,
   onDelete,
   isDeleting = false,
+  className = '',
 }: ResumeFileCardProps) {
   const name = resume.filename ?? resume.file_name ?? 'Resume';
   const size = formatFileSize(resume.file_size);
@@ -59,67 +72,106 @@ export default function ResumeFileCard({
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className={CARD_CLASS}
+      className={`rounded-2xl border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#262626] shadow-xs transition-all duration-200 hover:border-zinc-400 dark:hover:border-zinc-600 flex flex-col justify-between ${className}`}
     >
-      <div className="p-5">
-        <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-xl bg-candidate-500/15 dark:bg-candidate-500/20 border border-candidate-500/25 flex items-center justify-center flex-shrink-0">
-            <FileText className="h-6 w-6 text-candidate-600 dark:text-candidate-400" />
+      <div className="p-5 sm:p-6 flex flex-col justify-between flex-1">
+        <div>
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-xl bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#363636] flex items-center justify-center flex-shrink-0 text-[#18181B] dark:text-white">
+              <FileText className="h-5 w-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-semibold text-[#18181B] dark:text-white truncate text-sm sm:text-base">{name}</h3>
+                {isPrimary ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/40 font-semibold">
+                    <Star className="h-3 w-3 fill-emerald-500 text-emerald-500" />
+                    Primary Resume
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider bg-[#F4F4F5] dark:bg-[#18181B] text-[#71717A] dark:text-[#9F9F9F] border border-[#E5E7EB] dark:border-[#363636]">
+                    Active Version
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2 mt-1.5 text-xs text-[#71717A] dark:text-[#9F9F9F] font-mono">
+                <span>{size}</span>
+                <span aria-hidden>·</span>
+                <span className="flex items-center gap-1">
+                  <Clock className="h-3 w-3" />
+                  Updated {updated}
+                </span>
+              </div>
+            </div>
           </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="font-semibold text-gray-900 dark:text-white truncate">{name}</h3>
-              <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-green-500/10 text-green-600 dark:text-green-400 border border-green-500/20">
-                Active resume
+
+          {/* Verification & ATS Readiness status strip */}
+          <div className="flex items-center gap-2 mt-4 flex-wrap">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#363636] text-[#18181B] dark:text-[#EDEDED]">
+              <span className={`h-1.5 w-1.5 rounded-full ${resume.is_parsed === false ? 'bg-rose-500' : 'bg-emerald-500'}`} />
+              {resume.is_parsed === false ? 'Parse Incomplete' : 'ATS Parsed & Indexed'}
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-mono bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#363636] text-[#71717A] dark:text-[#9F9F9F]">
+              {(() => {
+                const ext = (resume.layout_metadata?.file_ext || (name.toLowerCase().endsWith('.docx') ? '.docx' : '.pdf')).replace('.', '').toUpperCase();
+                if (resume.layout_metadata?.has_tables) return `${ext} · Tables Detected`;
+                if (resume.layout_metadata?.is_multi_column) return `${ext} · Multi-Column`;
+                return `Standard Single-Column ${ext}`;
+              })()}
+            </span>
+            {resume.low_resume_confidence && (
+              <span
+                title={(resume.confidence_warnings || []).join(' ')}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-mono bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/40"
+              >
+                <AlertTriangle className="h-3 w-3" />
+                Low resume confidence
               </span>
-            </div>
-            <div className="flex items-center gap-2 mt-1 text-sm text-gray-500 dark:text-gray-400">
-              <span>{size}</span>
-              <span aria-hidden>·</span>
-              <span className="flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5" />
-                {updated}
-              </span>
-            </div>
+            )}
           </div>
         </div>
-        <div className="flex items-center gap-2 mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
+
+        <div className="flex flex-wrap items-center gap-2 mt-6 pt-4 border-t border-[#E5E7EB] dark:border-[#363636]">
           {onView && (
-            <motion.button
+            <button
               type="button"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
               onClick={onView}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-candidate-600 dark:hover:text-candidate-400 hover:bg-candidate-500/10 dark:hover:bg-candidate-500/20 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[#18181B] dark:text-white bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#363636] hover:bg-[#F4F4F5] dark:hover:bg-[#27272A] transition-colors shadow-xs"
             >
-              <Eye className="h-4 w-4" />
-              View
-            </motion.button>
+              <Eye className="h-3.5 w-3.5" />
+              View Document
+            </button>
           )}
           {onReplace && (
-            <motion.button
+            <button
               type="button"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
               onClick={onReplace}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-candidate-600 dark:hover:text-candidate-400 hover:bg-candidate-500/10 dark:hover:bg-candidate-500/20 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[#71717A] dark:text-[#9F9F9F] hover:text-[#18181B] dark:hover:text-white border border-[#E5E7EB] dark:border-[#363636] hover:bg-[#F8F9FD] dark:hover:bg-[#18181B] transition-colors"
             >
-              <Upload className="h-4 w-4" />
-              Replace
-            </motion.button>
+              <Upload className="h-3.5 w-3.5" />
+              Replace File
+            </button>
+          )}
+          {onSetPrimary && !isPrimary && (
+            <button
+              type="button"
+              onClick={onSetPrimary}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[#71717A] dark:text-[#9F9F9F] hover:text-[#18181B] dark:hover:text-white border border-[#E5E7EB] dark:border-[#363636] hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] transition-colors"
+            >
+              <Star className="h-3.5 w-3.5" />
+              Make Primary
+            </button>
           )}
           {onDelete && (
-            <motion.button
+            <button
               type="button"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
               onClick={onDelete}
               disabled={isDeleting}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-red-500 hover:bg-red-500/10 dark:hover:bg-red-500/10 transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors disabled:opacity-50 ml-auto"
             >
-              <Trash2 className="h-4 w-4" />
-              Delete
-            </motion.button>
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete Version
+            </button>
           )}
         </div>
       </div>

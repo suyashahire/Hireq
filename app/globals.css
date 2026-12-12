@@ -18,3 +18,455 @@
   }
 }
 
+@layer utilities {
+  /* Liquid Glass Surface (Hero Horizon Chassis & Cards) */
+  .liquid-glass-surface {
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.72) 0%,
+      rgba(255, 255, 255, 0.38) 45%,
+      rgba(255, 255, 255, 0.55) 100%
+    );
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid rgba(237, 229, 219, 0.85);
+    box-shadow: 
+      inset 0 1px 1px 0 rgba(255, 255, 255, 0.95),
+      inset 0 -1px 1px 0 rgba(0, 0, 0, 0.02),
+      0 24px 60px -15px rgba(80, 60, 40, 0.07);
+  }
+
+  /* Liquid Glass Capsule (Floating Island Navbar) */
+  .liquid-glass-capsule {
+    background: linear-gradient(
+      180deg,
+      rgba(254, 252, 249, 0.84) 0%,
+      rgba(254, 252, 249, 0.68) 100%
+    );
+    backdrop-filter: blur(24px) saturate(190%);
+    -webkit-backdrop-filter: blur(24px) saturate(190%);
+    border: 1px solid rgba(237, 229, 219, 0.85);
+    box-shadow: 
+      inset 0 1px 1px 0 rgba(255, 255, 255, 0.95),
+      0 10px 30px -5px rgba(0, 0, 0, 0.04);
+  }
+
+  /* Liquid Glass Button (Interactive CTAs) */
+  .liquid-glass-button {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.88) 0%,
+      rgba(255, 255, 255, 0.62) 100%
+    );
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(237, 229, 219, 0.9);
+    box-shadow: 
+      inset 0 1px 1px 0 rgba(255, 255, 255, 1),
+      0 4px 14px rgba(0, 0, 0, 0.03);
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .liquid-glass-button:hover {
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 
+      inset 0 1px 1px 0 rgba(255, 255, 255, 1),
+      0 8px 24px rgba(0, 0, 0, 0.06);
+    transform: translateY(-1px);
+  }
+
+  /* Liquid Glass Pill (Micro-badges & Lozenge tags) */
+  .liquid-glass-pill {
+    background: rgba(255, 255, 255, 0.65);
+    backdrop-filter: blur(12px) saturate(160%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    border: 1px solid rgba(237, 229, 219, 0.75);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+  }
+
+  /* Sarvam.ai Sovereign Editorial Utilities */
+  .font-editorial-serif {
+    font-family: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+    font-feature-settings: "kern" 1, "liga" 1;
+    letter-spacing: -0.025em;
+  }
+
+  /* Ambient Periwinkle Radial Halo (Sarvam Hero signature) */
+  .sarvam-radial-halo {
+    background: radial-gradient(
+      ellipse 85% 60% at 50% 20%,
+      rgba(165, 187, 252, 0.42) 0%,
+      rgba(213, 226, 255, 0.22) 42%,
+      rgba(255, 255, 255, 0) 75%
+    );
+  }
+
+  /* Sarvam Double-Outline Frame */
+  .sarvam-double-frame {
+    outline: 2px solid #E5E7EB;
+    outline-offset: 3px;
+  }
+
+  /* Sarvam Clean Card */
+  .sarvam-card {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 24px;
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03), 0 12px 32px -8px rgba(0, 0, 0, 0.04);
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .sarvam-card:hover {
+    border-color: #C7D7FE;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.04), 0 20px 40px -12px rgba(53, 89, 224, 0.08);
+  }
+
+  /* Sarvam Eyebrow Hairline Divider */
+  .sarvam-hairline-rule {
+    height: 1px;
+    background: radial-gradient(circle, rgba(106, 136, 226, 0.8) 0%, rgba(106, 136, 226, 0) 100%);
+  }
+
+  /* Sarvam Cosmic Indigo Banner */
+  .sarvam-cosmic-banner {
+    background: linear-gradient(180deg, #13121E 0%, #171829 50%, #22294A 100%);
+    box-shadow: inset 0 1px 1px 0 rgba(255, 255, 255, 0.2), 0 25px 60px -15px rgba(19, 18, 30, 0.4);
+  }
+
+  /* Candidate & Recruiter Portal Warm Paper Palette (Anti-Glare) */
+  :root:not(.dark) .candidate-portal,
+  :root:not(.dark) .recruiter-portal {
+    --portal-bg: #F6F5F0;
+    --portal-card: #FCFBF9;
+    --portal-elevated: #EDEAE5;
+    --portal-border: #EBE8E1;
+    --portal-text: #1A1915;
+    --portal-muted: #787570;
+    --footer-watermark-color: rgba(26, 25, 21, 0.035);
+    color: #1A1915;
+  }
+
+  :root:not(.dark) .candidate-portal ::selection,
+  :root:not(.dark) .recruiter-portal ::selection {
+    background-color: #EDEAE5;
+    color: #1A1915;
+  }
+
+  :root:not(.dark) .candidate-portal .bg-\[\#F8F9FD\],
+  :root:not(.dark) .recruiter-portal .bg-\[\#F8F9FD\],
+  :root:not(.dark) .candidate-portal [class~="bg-[#F8F9FD]"],
+  :root:not(.dark) .recruiter-portal [class~="bg-[#F8F9FD]"],
+  :root:not(.dark) .candidate-portal [class~="bg-[#EFF4FF]"],
+  :root:not(.dark) .recruiter-portal [class~="bg-[#EFF4FF]"] {
+    background-color: #EDEAE5;
+  }
+
+  :root:not(.dark) .candidate-portal.bg-\[\#F8F9FD\],
+  :root:not(.dark) .recruiter-portal.bg-\[\#F8F9FD\],
+  :root:not(.dark) .candidate-portal.bg-\[\#F6F5F0\],
+  :root:not(.dark) .recruiter-portal.bg-\[\#F6F5F0\],
+  :root:not(.dark) .candidate-portal div.min-h-screen,
+  :root:not(.dark) .recruiter-portal div.min-h-screen,
+  :root:not(.dark) .candidate-portal main,
+  :root:not(.dark) .recruiter-portal main {
+    background-color: #F6F5F0;
+  }
+
+  :root:not(.dark) .candidate-portal .bg-white:not(.keep-white),
+  :root:not(.dark) .recruiter-portal .bg-white:not(.keep-white) {
+    background-color: #FCFBF9;
+  }
+
+  :root:not(.dark) .candidate-portal .bg-\[\#F4F4F5\],
+  :root:not(.dark) .recruiter-portal .bg-\[\#F4F4F5\],
+  :root:not(.dark) .candidate-portal [class~="bg-[#F4F4F5]"],
+  :root:not(.dark) .recruiter-portal [class~="bg-[#F4F4F5]"] {
+    background-color: #EDEAE5;
+  }
+
+  :root:not(.dark) .candidate-portal [class~="hover:bg-[#F8F9FD]"]:hover,
+  :root:not(.dark) .recruiter-portal [class~="hover:bg-[#F8F9FD]"]:hover,
+  :root:not(.dark) .candidate-portal [class~="hover:bg-[#F4F4F5]"]:hover,
+  :root:not(.dark) .recruiter-portal [class~="hover:bg-[#F4F4F5]"]:hover {
+    background-color: #EDEAE5;
+  }
+
+  :root:not(.dark) .candidate-portal .border-\[\#E5E7EB\],
+  :root:not(.dark) .recruiter-portal .border-\[\#E5E7EB\],
+  :root:not(.dark) .candidate-portal [class*="border-[#E5E7EB]"],
+  :root:not(.dark) .recruiter-portal [class*="border-[#E5E7EB]"],
+  :root:not(.dark) .candidate-portal [class*="border-[#E4E4E7]"],
+  :root:not(.dark) .recruiter-portal [class*="border-[#E4E4E7]"],
+  :root:not(.dark) .candidate-portal [class*="border-[#EEF2F6]"],
+  :root:not(.dark) .recruiter-portal [class*="border-[#EEF2F6]"],
+  :root:not(.dark) .candidate-portal [class*="border-[#D5E2FF]"],
+  :root:not(.dark) .recruiter-portal [class*="border-[#D5E2FF]"] {
+    border-color: #EBE8E1;
+  }
+
+  :root:not(.dark) .candidate-portal .divide-\[\#E5E7EB\] > :not([hidden]) ~ :not([hidden]),
+  :root:not(.dark) .recruiter-portal .divide-\[\#E5E7EB\] > :not([hidden]) ~ :not([hidden]),
+  :root:not(.dark) .candidate-portal [class*="divide-[#E5E7EB]"] > :not([hidden]) ~ :not([hidden]),
+  :root:not(.dark) .recruiter-portal [class*="divide-[#E5E7EB]"] > :not([hidden]) ~ :not([hidden]) {
+    border-color: #EBE8E1;
+  }
+
+  :root:not(.dark) .candidate-portal .text-\[\#18181B\],
+  :root:not(.dark) .recruiter-portal .text-\[\#18181B\],
+  :root:not(.dark) .candidate-portal .text-\[\#3559E0\],
+  :root:not(.dark) .recruiter-portal .text-\[\#3559E0\] {
+    color: #1A1915;
+  }
+
+  :root:not(.dark) .candidate-portal .text-\[\#71717A\],
+  :root:not(.dark) .recruiter-portal .text-\[\#71717A\] {
+    color: #787570;
+  }
+
+  :root:not(.dark) .candidate-portal .shadow-xs,
+  :root:not(.dark) .recruiter-portal .shadow-xs,
+  :root:not(.dark) .candidate-portal .shadow-sm,
+  :root:not(.dark) .recruiter-portal .shadow-sm {
+    box-shadow: 0 1px 2px 0 rgba(26, 25, 21, 0.04);
+  }
+
+  :root:not(.dark) .candidate-portal .shadow-md,
+  :root:not(.dark) .recruiter-portal .shadow-md,
+  :root:not(.dark) .candidate-portal .shadow-xl,
+  :root:not(.dark) .recruiter-portal .shadow-xl {
+    box-shadow: 0 4px 20px -2px rgba(26, 25, 21, 0.06);
+  }
+
+  .candidate-portal ::-webkit-scrollbar,
+  .recruiter-portal ::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  :root:not(.dark) .candidate-portal ::-webkit-scrollbar-track,
+  :root:not(.dark) .recruiter-portal ::-webkit-scrollbar-track {
+    background: #F6F5F0;
+  }
+  :root:not(.dark) .candidate-portal ::-webkit-scrollbar-thumb,
+  :root:not(.dark) .recruiter-portal ::-webkit-scrollbar-thumb {
+    background: #EBE8E1;
+    border-radius: 9999px;
+  }
+  :root:not(.dark) .candidate-portal ::-webkit-scrollbar-thumb:hover,
+  :root:not(.dark) .recruiter-portal ::-webkit-scrollbar-thumb:hover {
+    background: #D8D4CA;
+  }
+
+  /* Candidate & Recruiter Portal Apple Notes Graphite Palette (Monochrome Minimalist) */
+  .dark .candidate-portal,
+  .dark .recruiter-portal {
+    --portal-bg: #1E1E1E;
+    --portal-card: #262626;
+    --portal-elevated: #2F2F31;
+    --portal-hover: #363638;
+    --portal-border: #363636;
+    --portal-border-subtle: #2C2C2E;
+    --portal-text: #EDEDED;
+    --portal-muted: #9F9F9F;
+    --portal-dim: #707073;
+    --footer-watermark-color: rgba(255, 255, 255, 0.018);
+    color: #EDEDED;
+    background-color: #1E1E1E;
+  }
+
+  .dark .candidate-portal ::selection,
+  .dark .recruiter-portal ::selection {
+    background-color: #363638;
+    color: #EDEDED;
+  }
+
+  .dark .candidate-portal.bg-\[\#F8F9FD\],
+  .dark .recruiter-portal.bg-\[\#F8F9FD\],
+  .dark .candidate-portal.bg-\[\#F6F5F0\],
+  .dark .recruiter-portal.bg-\[\#F6F5F0\],
+  .dark .candidate-portal.bg-\[\#0C0D12\],
+  .dark .recruiter-portal.bg-\[\#0C0D12\],
+  .dark .candidate-portal div.min-h-screen,
+  .dark .recruiter-portal div.min-h-screen,
+  .dark .candidate-portal main,
+  .dark .recruiter-portal main {
+    background-color: #1E1E1E;
+  }
+
+  .dark .candidate-portal .bg-white:not(.keep-white),
+  .dark .recruiter-portal .bg-white:not(.keep-white),
+  .dark .candidate-portal .bg-\[\#FCFBF9\],
+  .dark .recruiter-portal .bg-\[\#FCFBF9\],
+  .dark .candidate-portal [class*="bg-[#FCFBF9]"],
+  .dark .recruiter-portal [class*="bg-[#FCFBF9]"],
+  .dark .candidate-portal .bg-\[\#12131A\],
+  .dark .recruiter-portal .bg-\[\#12131A\],
+  .dark .candidate-portal [class*="bg-[#12131A]"],
+  .dark .recruiter-portal [class*="bg-[#12131A]"],
+  .dark .candidate-portal [class*="dark:bg-[#12131A]"],
+  .dark .recruiter-portal [class*="dark:bg-[#12131A]"] {
+    background-color: #262626;
+  }
+
+  .dark .candidate-portal .bg-\[\#F4F4F5\],
+  .dark .recruiter-portal .bg-\[\#F4F4F5\],
+  .dark .candidate-portal [class*="bg-[#F4F4F5]"],
+  .dark .recruiter-portal [class*="bg-[#F4F4F5]"],
+  .dark .candidate-portal .bg-\[\#EDEAE5\],
+  .dark .recruiter-portal .bg-\[\#EDEAE5\],
+  .dark .candidate-portal [class*="bg-[#EDEAE5]"],
+  .dark .recruiter-portal [class*="bg-[#EDEAE5]"],
+  .dark .candidate-portal .bg-\[\#18181B\],
+  .dark .recruiter-portal .bg-\[\#18181B\],
+  .dark .candidate-portal [class*="bg-[#18181B]"],
+  .dark .recruiter-portal [class*="bg-[#18181B]"],
+  .dark .candidate-portal [class*="dark:bg-[#18181B]"],
+  .dark .recruiter-portal [class*="dark:bg-[#18181B]"],
+  .dark .candidate-portal [class*="dark:bg-[#1C1D24]"],
+  .dark .recruiter-portal [class*="dark:bg-[#1C1D24]"],
+  .dark .candidate-portal [class*="dark:bg-[#1E2235]"],
+  .dark .recruiter-portal [class*="dark:bg-[#1E2235]"],
+  .dark .candidate-portal [class*="dark:bg-[#1E202E]"],
+  .dark .recruiter-portal [class*="dark:bg-[#1E202E]"] {
+    background-color: #2F2F31;
+  }
+
+  .dark .candidate-portal [class*="hover:bg-[#F8F9FD]"]:hover,
+  .dark .recruiter-portal [class*="hover:bg-[#F8F9FD]"]:hover,
+  .dark .candidate-portal [class*="hover:bg-[#F4F4F5]"]:hover,
+  .dark .recruiter-portal [class*="hover:bg-[#F4F4F5]"]:hover,
+  .dark .candidate-portal [class*="hover:bg-[#EDEAE5]"]:hover,
+  .dark .recruiter-portal [class*="hover:bg-[#EDEAE5]"]:hover,
+  .dark .candidate-portal [class*="hover:bg-[#1C1E2A]"]:hover,
+  .dark .recruiter-portal [class*="hover:bg-[#1C1E2A]"]:hover,
+  .dark .candidate-portal [class*="hover:bg-[#18181B]"]:hover,
+  .dark .recruiter-portal [class*="hover:bg-[#18181B]"]:hover,
+  .dark .candidate-portal [class*="dark:hover:bg-[#1C1E2A]"]:hover,
+  .dark .recruiter-portal [class*="dark:hover:bg-[#1C1E2A]"]:hover,
+  .dark .candidate-portal [class*="dark:hover:bg-[#18181B]"]:hover,
+  .dark .recruiter-portal [class*="dark:hover:bg-[#18181B]"]:hover,
+  .dark .candidate-portal [class*="dark:hover:bg-[#27272A]"]:hover,
+  .dark .recruiter-portal [class*="dark:hover:bg-[#27272A]"]:hover {
+    background-color: #363638;
+  }
+
+  .dark .candidate-portal .border-\[\#E5E7EB\],
+  .dark .recruiter-portal .border-\[\#E5E7EB\],
+  .dark .candidate-portal [class*="border-[#E5E7EB]"],
+  .dark .recruiter-portal [class*="border-[#E5E7EB]"],
+  .dark .candidate-portal [class*="border-[#E4E4E7]"],
+  .dark .recruiter-portal [class*="border-[#E4E4E7]"],
+  .dark .candidate-portal [class*="border-[#EEF2F6]"],
+  .dark .recruiter-portal [class*="border-[#EEF2F6]"],
+  .dark .candidate-portal [class*="border-[#EBE8E1]"],
+  .dark .recruiter-portal [class*="border-[#EBE8E1]"],
+  .dark .candidate-portal [class*="border-[#27272A]"],
+  .dark .recruiter-portal [class*="border-[#27272A]"],
+  .dark .candidate-portal [class*="dark:border-[#27272A]"],
+  .dark .recruiter-portal [class*="dark:border-[#27272A]"],
+  .dark .candidate-portal [class*="dark:border-[#2D3748]"],
+  .dark .recruiter-portal [class*="dark:border-[#2D3748]"],
+  .dark .candidate-portal [class*="dark:border-[#3F3F46]"],
+  .dark .recruiter-portal [class*="dark:border-[#3F3F46]"] {
+    border-color: #363636;
+  }
+
+  .dark .candidate-portal .divide-\[\#E5E7EB\] > :not([hidden]) ~ :not([hidden]),
+  .dark .recruiter-portal .divide-\[\#E5E7EB\] > :not([hidden]) ~ :not([hidden]),
+  .dark .candidate-portal [class*="divide-[#E5E7EB]"] > :not([hidden]) ~ :not([hidden]),
+  .dark .recruiter-portal [class*="divide-[#E5E7EB]"] > :not([hidden]) ~ :not([hidden]),
+  .dark .candidate-portal [class*="divide-[#27272A]"] > :not([hidden]) ~ :not([hidden]),
+  .dark .recruiter-portal [class*="divide-[#27272A]"] > :not([hidden]) ~ :not([hidden]),
+  .dark .candidate-portal [class*="dark:divide-[#27272A]"] > :not([hidden]) ~ :not([hidden]),
+  .dark .recruiter-portal [class*="dark:divide-[#27272A]"] > :not([hidden]) ~ :not([hidden]) {
+    border-color: #2C2C2E;
+  }
+
+  .dark .candidate-portal .text-\[\#18181B\],
+  .dark .recruiter-portal .text-\[\#18181B\],
+  .dark .candidate-portal .text-\[\#1A1915\],
+  .dark .recruiter-portal .text-\[\#1A1915\],
+  .dark .candidate-portal [class*="dark:text-white"]:not([class*="/"]):not(.candidate-footer-watermark):not(.recruiter-footer-watermark),
+  .dark .recruiter-portal [class*="dark:text-white"]:not([class*="/"]):not(.candidate-footer-watermark):not(.recruiter-footer-watermark),
+  .dark .candidate-portal [class*="dark:text-[#FAFAFA]"],
+  .dark .recruiter-portal [class*="dark:text-[#FAFAFA]"],
+  .dark .candidate-portal [class*="dark:text-[#E4E4E7]"],
+  .dark .recruiter-portal [class*="dark:text-[#E4E4E7]"],
+  .dark .candidate-portal [class*="dark:text-[#A5BBFC]"],
+  .dark .recruiter-portal [class*="dark:text-[#A5BBFC]"],
+  .dark .candidate-portal [class*="dark:text-[#93B4FF]"],
+  .dark .recruiter-portal [class*="dark:text-[#93B4FF]"] {
+    color: #EDEDED;
+  }
+
+  .dark .candidate-portal .candidate-footer-watermark,
+  .dark .recruiter-portal .recruiter-footer-watermark {
+    color: var(--footer-watermark-color, rgba(255, 255, 255, 0.018)) !important;
+  }
+
+  :root:not(.dark) .candidate-portal .candidate-footer-watermark,
+  :root:not(.dark) .recruiter-portal .recruiter-footer-watermark {
+    color: var(--footer-watermark-color, rgba(26, 25, 21, 0.035)) !important;
+  }
+
+  .dark .candidate-portal .text-\[\#71717A\],
+  .dark .recruiter-portal .text-\[\#71717A\],
+  .dark .candidate-portal .text-\[\#787570\],
+  .dark .recruiter-portal .text-\[\#787570\],
+  .dark .candidate-portal [class*="dark:text-[#A1A1AA]"],
+  .dark .recruiter-portal [class*="dark:text-[#A1A1AA]"] {
+    color: #9F9F9F;
+  }
+
+  /* Inverted monochrome primary buttons & badges (crisp off-white in dark mode) */
+  .dark .candidate-portal [class*="dark:bg-[#EDEDED]"],
+  .dark .recruiter-portal [class*="dark:bg-[#EDEDED]"],
+  .dark .candidate-portal [class*="dark:bg-[#FAFAFA]"],
+  .dark .recruiter-portal [class*="dark:bg-[#FAFAFA]"],
+  .dark .candidate-portal [class*="dark:bg-white"],
+  .dark .recruiter-portal [class*="dark:bg-white"] {
+    background-color: #EDEDED !important;
+  }
+  .dark .candidate-portal [class*="dark:text-[#1E1E1E]"],
+  .dark .recruiter-portal [class*="dark:text-[#1E1E1E]"],
+  .dark .candidate-portal [class*="dark:text-[#18181B]"],
+  .dark .recruiter-portal [class*="dark:text-[#18181B]"],
+  .dark .candidate-portal [class*="dark:text-[#1E1E1E]"] *:not([class*="dark:text-white"]):not([class*="text-white"]),
+  .dark .recruiter-portal [class*="dark:text-[#1E1E1E]"] *:not([class*="dark:text-white"]):not([class*="text-white"]),
+  .dark .candidate-portal [class*="dark:text-[#18181B]"] *:not([class*="dark:text-white"]):not([class*="text-white"]),
+  .dark .recruiter-portal [class*="dark:text-[#18181B]"] *:not([class*="dark:text-white"]):not([class*="text-white"]) {
+    color: #1E1E1E !important;
+  }
+  .dark .candidate-portal [class*="dark:text-[#18181B]/80"],
+  .dark .recruiter-portal [class*="dark:text-[#18181B]/80"],
+  .dark .candidate-portal [class*="dark:text-[#1E1E1E]/80"],
+  .dark .recruiter-portal [class*="dark:text-[#1E1E1E]/80"] {
+    color: rgba(30, 30, 30, 0.75) !important;
+  }
+
+  .dark .candidate-portal .shadow-xs,
+  .dark .recruiter-portal .shadow-xs,
+  .dark .candidate-portal .shadow-sm,
+  .dark .recruiter-portal .shadow-sm {
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.25);
+  }
+
+  .dark .candidate-portal .shadow-md,
+  .dark .recruiter-portal .shadow-md,
+  .dark .candidate-portal .shadow-xl,
+  .dark .recruiter-portal .shadow-xl {
+    box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.4);
+  }
+
+  .dark .candidate-portal ::-webkit-scrollbar-track,
+  .dark .recruiter-portal ::-webkit-scrollbar-track {
+    background: #1E1E1E;
+  }
+  .dark .candidate-portal ::-webkit-scrollbar-thumb,
+  .dark .recruiter-portal ::-webkit-scrollbar-thumb {
+    background: #363636;
+    border-radius: 9999px;
+  }
+  .dark .candidate-portal ::-webkit-scrollbar-thumb:hover,
+  .dark .recruiter-portal ::-webkit-scrollbar-thumb:hover {
+    background: #4A4A4D;
+  }
+}

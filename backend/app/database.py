@@ -2,7 +2,7 @@
 Database connection and configuration for MongoDB.
 """
 
-from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo import AsyncMongoClient
 from beanie import init_beanie
 from typing import Optional
 
@@ -16,12 +16,13 @@ from app.models.conversation import Conversation
 from app.models.application import Application
 from app.models.message import DirectMessage, DirectConversation
 from app.models.notification import Notification
+from app.models.job_alert import JobAlert
 
 
 class Database:
     """Database connection manager."""
     
-    client: Optional[AsyncIOMotorClient] = None
+    client: Optional[AsyncMongoClient] = None
     
 
 db = Database()
@@ -29,7 +30,7 @@ db = Database()
 
 async def connect_to_mongo():
     """Connect to MongoDB and initialize Beanie ODM."""
-    db.client = AsyncIOMotorClient(
+    db.client = AsyncMongoClient(
         settings.MONGODB_URI,
         serverSelectionTimeoutMS=5000,
         connectTimeoutMS=5000,
@@ -48,6 +49,7 @@ async def connect_to_mongo():
             DirectMessage,
             DirectConversation,
             Notification,
+            JobAlert,
         ]
     )
 

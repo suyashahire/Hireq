@@ -13,6 +13,7 @@ from app.models.resume import Resume
 from app.models.job import JobDescription
 from app.models.screening import SkillMatch, ScoreBreakdown
 from app.config import settings
+from app.services.skill_taxonomy import canonicalize_skill, are_incompatible_peers
 
 logger = logging.getLogger(__name__)
 
@@ -161,15 +162,23 @@ class MatchingService:
         
         skill_matches = []
         matched_count = 0
+        cand_embeddings = None
         
-        # Normalize skills for comparison
-        candidate_skills_lower = [s.lower() for s in candidate_skills]
+        # Normalize skills for comparison via canonical taxonomy + lowercase
+        candidate_canon_map = {
+            canonicalize_skill(s).lower(): s for s in candidate_skills if s.strip()
+        }
+        candidate_skills_lower = list({
+            *[s.strip().lower() for s in candidate_skills if s.strip()],
+            *candidate_canon_map.keys(),
+        })
         
         for req_skill in required_skills:
-            req_skill_lower = req_skill.lower()
+            req_skill_lower = req_skill.strip().lower()
+            req_canon_lower = canonicalize_skill(req_skill).lower()
             
-            # Check for exact match
-            if req_skill_lower in candidate_skills_lower:
+            # Check for exact or canonical alias match (e.g. k8s <-> Kubernetes, JS <-> JavaScript)
+            if req_skill_lower in candidate_skills_lower or req_canon_lower in candidate_skills_lower:
                 skill_matches.append(SkillMatch(
                     skill=req_skill,
                     is_matched=True,
@@ -179,9 +188,13 @@ class MatchingService:
                 matched_count += 1
                 continue
             
-            # Check for partial match
+            # Check for safe partial match (avoid short single-letter collisions like 'c' or 'r')
             partial_match = False
             for cand_skill in candidate_skills_lower:
+                if min(len(req_skill_lower), len(cand_skill)) < 3:
+                    continue
+                if are_incompatible_peers(req_skill_lower, cand_skill):
+                    continue
                 if req_skill_lower in cand_skill or cand_skill in req_skill_lower:
                     skill_matches.append(SkillMatch(
                         skill=req_skill,
@@ -196,11 +209,14 @@ class MatchingService:
             if partial_match:
                 continue
             
-            # Try semantic matching if model is available
+            # Try semantic matching if model is available (encode candidate skills once per call)
             if self.model and candidate_skills:
+                if cand_embeddings is None:
+                    cand_embeddings = await self._encode_candidate_skills(candidate_skills)
                 semantic_match = await self._semantic_skill_match(
-                    req_skill, 
-                    candidate_skills
+                    req_skill,
+                    candidate_skills,
+                    cand_embeddings=cand_embeddings,
                 )
                 
                 if semantic_match:
@@ -226,10 +242,23 @@ class MatchingService:
         
         return skill_matches, min(skill_score, 100.0)
     
+    async def _encode_candidate_skills(self, candidate_skills: List[str]) -> Any:
+        """Encode candidate skills once per job evaluation to avoid redundant model passes."""
+        cand_ctx = [f"technical skill: {s}" for s in candidate_skills]
+        try:
+            return await asyncio.get_running_loop().run_in_executor(
+                None,
+                lambda: self.model.encode(cand_ctx, convert_to_tensor=True, normalize_embeddings=True),
+            )
+        except Exception as e:
+            logger.warning("Candidate skill batch encoding error: %s", e)
+            return None
+
     async def _semantic_skill_match(
         self, 
         required_skill: str, 
-        candidate_skills: List[str]
+        candidate_skills: List[str],
+        cand_embeddings: Any = None,
     ) -> Dict[str, Any] | None:
         """
         Use semantic similarity to find skill matches.
@@ -240,23 +269,28 @@ class MatchingService:
         def compute_similarity():
             from sentence_transformers import util
             
-            # Encode required skill
-            req_embedding = self.model.encode(required_skill, convert_to_tensor=True)
+            # Contextualize short tokens for sharper BGE / Sentence-BERT embeddings
+            req_ctx = f"technical skill: {required_skill}"
+            req_embedding = self.model.encode(req_ctx, convert_to_tensor=True, normalize_embeddings=True)
+            embeddings = cand_embeddings
+            if embeddings is None:
+                cand_ctx = [f"technical skill: {s}" for s in candidate_skills]
+                embeddings = self.model.encode(cand_ctx, convert_to_tensor=True, normalize_embeddings=True)
             
-            # Encode candidate skills
-            cand_embeddings = self.model.encode(candidate_skills, convert_to_tensor=True)
+            similarities = util.cos_sim(req_embedding, embeddings)[0]
             
-            # Calculate similarities
-            similarities = util.cos_sim(req_embedding, cand_embeddings)[0]
-            
-            # Find best match
-            best_idx = similarities.argmax().item()
-            best_score = similarities[best_idx].item()
-            
-            if best_score >= 0.6:  # Threshold for semantic match
+            # Evaluate in descending similarity order, respecting incompatible peer clusters
+            ranked_indices = similarities.argsort(descending=True).tolist()
+            for idx in ranked_indices:
+                score = float(similarities[idx].item())
+                if score < 0.75:  # Tuned threshold to eliminate false cross-framework matches
+                    break
+                cand_skill = candidate_skills[idx]
+                if are_incompatible_peers(required_skill, cand_skill):
+                    continue
                 return {
-                    "matched_skill": candidate_skills[best_idx],
-                    "confidence": best_score
+                    "matched_skill": cand_skill,
+                    "confidence": score
                 }
             
             return None

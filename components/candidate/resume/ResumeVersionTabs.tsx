@@ -1,6 +1,6 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { Plus, Star, FileText, MoreVertical, Edit2, Trash2 } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { ResumeVersion } from '@/lib/api';
@@ -27,25 +27,39 @@ export default function ResumeVersionTabs({
   maxVersions = 3,
 }: ResumeVersionTabsProps) {
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [editingLabel, setEditingLabel] = useState<string | null>(null);
   const [editValue, setEditValue] = useState('');
-  const menuRef = useRef<HTMLDivElement>(null);
+  const openContainerRef = useRef<HTMLDivElement>(null);
+  const renameSubmittedRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Close menu on outside click
+  // Close menu on outside click or Escape key
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      if (openContainerRef.current && !openContainerRef.current.contains(e.target as Node)) {
         setMenuOpen(null);
+        setConfirmDeleteId(null);
+      }
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setMenuOpen(null);
+        setConfirmDeleteId(null);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   // Focus input when editing
   useEffect(() => {
     if (editingLabel && inputRef.current) {
+      renameSubmittedRef.current = false;
       inputRef.current.focus();
       inputRef.current.select();
     }
@@ -55,11 +69,17 @@ export default function ResumeVersionTabs({
     setEditingLabel(version.id);
     setEditValue(version.version_label || `Version ${version.version_number}`);
     setMenuOpen(null);
+    setConfirmDeleteId(null);
   };
 
   const handleSaveRename = (versionId: string) => {
-    if (editValue.trim()) {
-      onRename(versionId, editValue.trim());
+    if (renameSubmittedRef.current) return;
+    renameSubmittedRef.current = true;
+    const trimmed = editValue.trim();
+    const existing = versions.find((v) => v.id === versionId);
+    const currentLabel = existing?.version_label || `Version ${existing?.version_number ?? ''}`;
+    if (trimmed && trimmed !== currentLabel) {
+      onRename(versionId, trimmed);
     }
     setEditingLabel(null);
   };
@@ -69,82 +89,101 @@ export default function ResumeVersionTabs({
   };
 
   return (
-    <div className="flex items-center gap-2 mb-6 overflow-x-auto pb-2 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-700">
+    <div role="tablist" aria-label="Resume versions" className="flex flex-wrap items-center gap-2 mb-6 pb-2">
       {versions.map((version) => {
         const isActive = version.id === activeVersionId;
         const isPrimary = version.is_primary;
+        const isMenuOpen = menuOpen === version.id;
 
         return (
-          <div key={version.id} className="relative flex-shrink-0">
+          <div
+            key={version.id}
+            ref={isMenuOpen ? openContainerRef : undefined}
+            className="relative flex-shrink-0"
+          >
             {editingLabel === version.id ? (
               <div className="flex items-center gap-1">
                 <input
                   ref={inputRef}
                   type="text"
+                  aria-label="Resume version label"
                   value={editValue}
                   onChange={(e) => setEditValue(e.target.value)}
                   onBlur={() => handleSaveRename(version.id)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleSaveRename(version.id);
-                    if (e.key === 'Escape') setEditingLabel(null);
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleSaveRename(version.id);
+                    } else if (e.key === 'Escape') {
+                      renameSubmittedRef.current = true;
+                      setEditingLabel(null);
+                    }
                   }}
-                  className="px-3 py-2 text-sm font-medium rounded-lg border border-candidate-400 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-candidate-500 w-32"
+                  className="px-3 py-2 text-xs font-mono rounded-xl border border-[#18181B] dark:border-[#FAFAFA] bg-white dark:bg-[#18181B] text-[#18181B] dark:text-[#EDEDED] focus:outline-none w-36"
                 />
               </div>
             ) : (
-              <motion.button
-                type="button"
-                onClick={() => onSelect(version.id)}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
+              <motion.div
+                whileHover={{ scale: 1.01 }}
+                whileTap={{ scale: 0.99 }}
                 className={`
-                  relative flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200
+                  relative flex items-center rounded-xl text-xs font-medium transition-all duration-150 overflow-hidden
                   ${isActive
-                    ? 'bg-candidate-500 text-white shadow-md shadow-candidate-500/25'
-                    : 'bg-white/70 dark:bg-gray-800/70 text-gray-700 dark:text-gray-300 border border-gray-200/60 dark:border-gray-700/60 hover:border-candidate-400/50 dark:hover:border-candidate-500/50 hover:bg-white dark:hover:bg-gray-800'
+                    ? 'bg-[#18181B] text-white dark:bg-[#FAFAFA] dark:text-[#18181B] shadow-sm'
+                    : 'bg-white dark:bg-[#262626] text-[#71717A] dark:text-[#9F9F9F] border border-[#E5E7EB] dark:border-[#363636] hover:text-[#18181B] dark:hover:text-[#FAFAFA] hover:border-[#18181B]/30 dark:hover:border-[#FAFAFA]/30'
                   }
                 `}
               >
-                <FileText className="h-4 w-4" />
-                <span className="max-w-[100px] truncate">{getVersionLabel(version)}</span>
-                {isPrimary && (
-                  <span className={`
-                    flex items-center gap-1 px-1.5 py-0.5 rounded-md text-xs font-medium
-                    ${isActive
-                      ? 'bg-white/20 text-white'
-                      : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
-                    }
-                  `}>
-                    <Star className="h-3 w-3 fill-current" />
-                    Primary
-                  </span>
-                )}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => onSelect(version.id)}
+                  className="flex items-center gap-2 pl-3.5 pr-1.5 py-2 focus:outline-none"
+                >
+                  <FileText className="h-3.5 w-3.5 flex-shrink-0" />
+                  <span className="max-w-[120px] truncate">{getVersionLabel(version)}</span>
+                  {isPrimary && (
+                    <span className={`
+                      flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-mono
+                      ${isActive
+                        ? 'bg-white/20 text-white dark:bg-black/10 dark:text-[#18181B]'
+                        : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20'
+                      }
+                    `}>
+                      <Star className="h-2.5 w-2.5 fill-current" />
+                      PRIMARY
+                    </span>
+                  )}
+                </button>
 
                 {/* Menu trigger */}
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setMenuOpen(menuOpen === version.id ? null : version.id);
+                    setConfirmDeleteId(null);
+                    setMenuOpen(isMenuOpen ? null : version.id);
                   }}
+                  aria-expanded={isMenuOpen}
+                  aria-label="Version options"
                   className={`
-                    ml-1 p-1 rounded-md transition-colors
+                    p-1 mr-1.5 rounded-md transition-colors focus:outline-none
                     ${isActive
-                      ? 'hover:bg-white/20 text-white/80 hover:text-white'
-                      : 'hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                      ? 'hover:bg-white/20 text-white/80 hover:text-white dark:hover:bg-black/10 dark:text-[#18181B]/80 dark:hover:text-[#18181B]'
+                      : 'hover:bg-[#F4F4F5] dark:hover:bg-[#27272A] text-[#71717A] hover:text-[#18181B] dark:text-[#9F9F9F] dark:hover:text-[#FAFAFA]'
                     }
                   `}
                 >
-                  <MoreVertical className="h-4 w-4" />
+                  <MoreVertical className="h-3.5 w-3.5" />
                 </button>
-              </motion.button>
+              </motion.div>
             )}
 
             {/* Dropdown menu */}
-            {menuOpen === version.id && (
+            {isMenuOpen && (
               <div
-                ref={menuRef}
-                className="absolute top-full left-0 mt-1 w-40 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-1 z-50"
+                className="absolute top-full left-0 mt-1 w-44 bg-white dark:bg-[#262626] rounded-xl shadow-lg border border-[#E5E7EB] dark:border-[#363636] py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100"
               >
                 {!isPrimary && (
                   <button
@@ -153,31 +192,40 @@ export default function ResumeVersionTabs({
                       onSetPrimary(version.id);
                       setMenuOpen(null);
                     }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                    className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-[#18181B] dark:text-[#EDEDED] hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] transition-colors"
                   >
-                    <Star className="h-4 w-4 text-amber-500" />
+                    <Star className="h-3.5 w-3.5 text-amber-500" />
                     Set as Primary
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => handleStartRename(version)}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                  className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-[#18181B] dark:text-[#EDEDED] hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] transition-colors"
                 >
-                  <Edit2 className="h-4 w-4 text-blue-500" />
-                  Rename
+                  <Edit2 className="h-3.5 w-3.5 text-[#71717A] dark:text-[#9F9F9F]" />
+                  Rename Version
                 </button>
                 {versions.length > 1 && (
                   <button
                     type="button"
                     onClick={() => {
-                      onDelete(version.id);
-                      setMenuOpen(null);
+                      if (confirmDeleteId === version.id) {
+                        onDelete(version.id);
+                        setMenuOpen(null);
+                        setConfirmDeleteId(null);
+                      } else {
+                        setConfirmDeleteId(version.id);
+                      }
                     }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                    className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs transition-colors ${
+                      confirmDeleteId === version.id
+                        ? 'bg-rose-600 text-white font-semibold'
+                        : 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                    }`}
                   >
-                    <Trash2 className="h-4 w-4" />
-                    Delete
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {confirmDeleteId === version.id ? 'Confirm Delete' : 'Delete Version'}
                   </button>
                 )}
               </div>
@@ -191,11 +239,11 @@ export default function ResumeVersionTabs({
         <motion.button
           type="button"
           onClick={onAddVersion}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          className="flex-shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border-2 border-dashed border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-candidate-400 hover:text-candidate-600 dark:hover:border-candidate-500 dark:hover:text-candidate-400 transition-colors"
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-dashed border-[#E5E7EB] dark:border-[#363636] text-[#71717A] dark:text-[#9F9F9F] hover:border-[#18181B] hover:text-[#18181B] dark:hover:border-[#FAFAFA] dark:hover:text-[#FAFAFA] transition-colors"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-3 w-3" />
           Add Version
         </motion.button>
       )}

@@ -14,11 +14,14 @@ export default function LayoutContent({ children }: { children: React.ReactNode 
   const isLoginPage = pathname === '/login';
   const isCandidatePortal = pathname?.startsWith('/candidate');
   const isAdminPanel = pathname?.startsWith('/admin');
+  const isPublicProfile = pathname?.startsWith('/u');
+  const isLegalPage = pathname === '/privacy' || pathname === '/terms';
 
-  const showHRLayout = !isLandingPage && !isLoginPage && !isCandidatePortal && !isAdminPanel;
+  const showHRLayout = !isLandingPage && !isLoginPage && !isCandidatePortal && !isAdminPanel && !isPublicProfile && !isLegalPage;
+  const isRecruiterPortal = showHRLayout || isLoginPage;
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className={`flex flex-col min-h-screen ${isRecruiterPortal ? 'recruiter-portal bg-[#F6F5F0] dark:bg-[#1E1E1E]' : ''}`}>
       {showHRLayout && <Navbar />}
       <main className="flex-grow">
         {children}

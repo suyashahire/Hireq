@@ -39,19 +39,40 @@ export function useChat(options: UseChatOptions = {}) {
   const [error, setError] = useState<string | null>(null);
   const [chatbotStatus, setChatbotStatus] = useState<{ available: boolean; model: string } | null>(null);
   const [backendAvailable, setBackendAvailable] = useState<boolean>(true); // Optimistic: try real backend first
+  const [hasCookieSession, setHasCookieSession] = useState<boolean>(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  // Always check if backend chatbot is reachable on mount
+  // Check if backend chatbot is reachable with Bearer JWT or HttpOnly cookie
   useEffect(() => {
-    fetch(`${API_BASE_URL}/chat/status`, { signal: AbortSignal.timeout(3000) })
-      .then(res => res.json())
+    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+    if (token && token.startsWith('demo-sandbox-')) {
+      return;
+    }
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    fetch(`${API_BASE_URL}/chat/status`, {
+      signal: AbortSignal.timeout(3000),
+      credentials: 'include',
+      headers,
+    })
+      .then(res => {
+        if (!res.ok) throw new Error('Chat status unavailable');
+        return res.json();
+      })
       .then(data => {
         setChatbotStatus(data.chatbot);
         setBackendAvailable(true);
+        setHasCookieSession(true);
       })
       .catch(() => {
-        setChatbotStatus({ available: false, model: 'offline' });
-        setBackendAvailable(false);
+        if (token) {
+          setChatbotStatus({ available: false, model: 'offline' });
+          setBackendAvailable(false);
+        }
+        setHasCookieSession(false);
       });
   }, []);
 
@@ -82,24 +103,26 @@ export function useChat(options: UseChatOptions = {}) {
 
     // Always try real backend first, fall back to mock if unavailable
     if (backendAvailable) {
-      await sendRealMessage(content.trim(), loadingMessage.id);
+      await sendRealMessage(userMessage, loadingMessage.id);
     } else {
       await sendMockMessage(content.trim(), loadingMessage.id);
     }
   }, [isLoading, backendAvailable, conversationId]);
 
-  const sendRealMessage = async (content: string, loadingId: string) => {
+  const sendRealMessage = async (userMessage: ChatMessage, loadingId: string) => {
+    const content = userMessage.content;
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+      const hasRealToken = Boolean(token && !token.startsWith('demo-sandbox-'));
       
-      const endpoint = token 
+      const endpoint = (hasRealToken || hasCookieSession)
         ? `${API_BASE_URL}/chat/message`
         : `${API_BASE_URL}/chat/message/anonymous`;
       
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
       };
-      if (token) {
+      if (hasRealToken && token) {
         headers['Authorization'] = `Bearer ${token}`;
       }
 
@@ -107,6 +130,7 @@ export function useChat(options: UseChatOptions = {}) {
 
       const response = await fetch(endpoint, {
         method: 'POST',
+        credentials: 'include',
         headers,
         body: JSON.stringify({
           message: content,
@@ -131,9 +155,9 @@ export function useChat(options: UseChatOptions = {}) {
         sources: data.sources || [],
       };
 
-      setMessages(prev =>
-        prev.map(msg => (msg.id === loadingId ? assistantMessage : msg))
-      );
+      setMessages(prev => data.conversation_reset === true
+        ? [userMessage, assistantMessage]
+        : prev.map(msg => (msg.id === loadingId ? assistantMessage : msg)));
 
       if (data.conversation_id && data.conversation_id !== 'anonymous') {
         setConversationId(data.conversation_id);

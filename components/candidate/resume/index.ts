@@ -1,5 +1,6 @@
 export { default as ResumeUploadZone } from './ResumeUploadZone';
 export { default as ResumeFileCard } from './ResumeFileCard';
+export { default as ATSHealthRibbon } from './ATSHealthRibbon';
 export { default as ResumeTips } from './ResumeTips';
 export { default as ResumeInsights } from './ResumeInsights';
 export { default as ResumeVersionTabs } from './ResumeVersionTabs';
@@ -11,3 +12,4 @@ export { default as OptimizeBeforeAfter } from './OptimizeBeforeAfter';
 export { default as ResumeInsightsTabs } from './ResumeInsightsTabs';
 export type { InsightTab } from './ResumeInsightsTabs';
 export type { ResumeFileData } from './ResumeFileCard';
+export type { ATSHealthRibbonProps } from './ATSHealthRibbon';

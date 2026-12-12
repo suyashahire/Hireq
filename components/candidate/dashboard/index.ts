@@ -6,3 +6,6 @@ export { default as EmptyState } from './EmptyState';
 export { default as PipelineStepper } from './PipelineStepper';
 export { default as ApplicationListItem } from './ApplicationListItem';
 export { default as SkeletonDashboard } from './SkeletonDashboard';
+export { default as NextBestActionCard } from './NextBestActionCard';
+export { default as DashboardMetricsRibbon } from './DashboardMetricsRibbon';
+export { default as DashboardProfileStrip, type ProfileTabId } from './DashboardProfileStrip';

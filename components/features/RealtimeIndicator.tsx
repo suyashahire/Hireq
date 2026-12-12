@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { FileText, Target, Briefcase, MessageSquare, Trash2, Wifi } from 'lucide-react';
 import { useRealtimeUpdates, RealtimeEvent, RealtimeEventType } from '@/hooks/useRealtimeUpdates';
 

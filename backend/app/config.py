@@ -47,21 +47,37 @@ class Settings(BaseSettings):
     # ML Model Configuration
     # Using smaller models for better performance
     SPACY_MODEL: str = "en_core_web_sm"  # Changed from en_core_web_lg (~780MB -> ~12MB)
-    SENTENCE_TRANSFORMER_MODEL: str = "all-MiniLM-L6-v2"  # Already lightweight (~80MB)
+    SENTENCE_TRANSFORMER_MODEL: str = "BAAI/bge-small-en-v1.5"  # Upgraded from all-MiniLM-L6-v2 for higher tech skill precision (~130MB, 384-dim)
     SENTIMENT_MODEL: str = "distilbert-base-uncased-finetuned-sst-2-english"  # Keep for accuracy
     
-    # Whisper Model (local, no API key needed)
-    # Options: tiny (~39MB), base (~74MB), small (~244MB), medium (~769MB), large (~1.5GB)
-    # Smaller = faster but less accurate, larger = slower but more accurate
-    WHISPER_MODEL: str = "base"  # Good balance of speed and accuracy
+    # Whisper Model (local, no API key needed via faster-whisper INT8)
+    # Lightweight default distil-small.en (~166M INT8, ~160-220MB) keeps footprint small & CPU fast
+    WHISPER_MODEL: str = "distil-small.en"
     
-    # AI Chatbot Configuration
+    # AI / Gemini Configuration (centralized model fallback chains)
     GEMINI_API_KEY: str = ""  # Get a free API key at: https://aistudio.google.com/apikey
+    GEMINI_REASONING_MODELS: List[str] = [
+        "gemini-3.5-flash-lite",
+        "gemini-3.6-flash",
+        "gemini-3.8-flash",
+        "gemini-2.5-flash",
+    ]
+    GEMINI_FAST_MODELS: List[str] = [
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-2.5-flash-lite",
+        "gemini-3.8-flash",
+    ]
     
     # Email Configuration (Resend)
     RESEND_API_KEY: str = ""  # Get API key at: https://resend.com
     FROM_EMAIL: str = "noreply@hireq.tech"
     
+    # Google OAuth (Candidate Portal)
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_REDIRECT_URI: str = "http://localhost:8000/api/auth/google/callback"
+
     # Upload directory (local fallback)
     UPLOAD_DIR: str = "uploads"
     

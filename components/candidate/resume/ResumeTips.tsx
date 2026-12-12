@@ -1,97 +1,89 @@
 'use client';
 
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { Lightbulb, CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react';
 
-const CARD_CLASS =
-  'rounded-xl border border-gray-200/60 dark:border-gray-700/60 bg-white/70 dark:bg-gray-900/70 backdrop-blur-md shadow-sm';
-
-const TIPS = [
-  'Keep it concise — aim for 1–2 pages maximum.',
-  'Use clear headings and bullet points for easy scanning.',
-  'Include relevant keywords from job descriptions.',
-  'Quantify achievements with numbers when possible.',
-  'Use a clean, professional format (avoid excessive colors/graphics).',
+const CORE_TIPS = [
+  'Keep your resume concise (1–2 pages) with clear section headings.',
+  'Lead with measurable impact and numbers (e.g., grew revenue 25%, reduced latency 40%).',
+  'Use clean, single-column formatting so ATS systems can easily parse it.',
 ];
 
-const ADVANCED_TIPS = [
-  'Tailor your resume to each role; highlight relevant experience.',
-  'Lead with impact: use action verbs and results.',
-  'List skills that match the job posting; consider an ATS-friendly layout.',
+const EXTENDED_TIPS = [
+  'Include relevant keywords from the job descriptions you are targeting.',
+  'Focus on accomplishments and results rather than just listing daily tasks.',
+  'List specific tools, frameworks, and technologies you have used in production.',
+  'Use the Action Verb + Context + Measurable Outcome formula for bullet points.',
 ];
 
-export default function ResumeTips() {
+interface ResumeTipsProps {
+  className?: string;
+}
+
+export default function ResumeTips({ className = '' }: ResumeTipsProps) {
   const [expanded, setExpanded] = useState(false);
-  const completed = 0;
-  const total = TIPS.length + ADVANCED_TIPS.length;
-  const progress = total ? Math.round((completed / total) * 100) : 0;
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.15 }}
-      className={CARD_CLASS}
+      className={`rounded-2xl border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#262626] shadow-sm p-5 sm:p-6 flex flex-col justify-between ${className}`}
     >
-      <div className="p-5">
-        <div className="flex items-center justify-between gap-2 mb-4">
-          <h3 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-            <Lightbulb className="h-5 w-5 text-amber-500 dark:text-amber-400" />
-            Tips for a great resume
-          </h3>
-          {total > 0 && (
-            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
-              {progress}% quality
-            </span>
-          )}
-        </div>
-        {total > 0 && (
-          <div className="h-1.5 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden mb-4">
-            <motion.div
-              className="h-full rounded-full bg-candidate-500 dark:bg-candidate-400"
-              initial={{ width: 0 }}
-              animate={{ width: `${progress}%` }}
-              transition={{ duration: 0.5 }}
-            />
+      <div>
+        <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#E5E7EB] dark:border-[#363636]">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#363636] flex items-center justify-center text-[#18181B] dark:text-[#EDEDED]">
+              <Lightbulb className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="font-medium text-sm text-[#18181B] dark:text-[#EDEDED]">
+                Resume Tips
+              </h3>
+              <p className="text-[11px] text-[#71717A] dark:text-[#9F9F9F]">Best practices for ATS readiness and recruiter impact</p>
+            </div>
           </div>
-        )}
-        <ul className="space-y-2">
-          {TIPS.map((tip, i) => (
-            <li key={i} className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400">
-              <CheckCircle2 className="h-4 w-4 text-candidate-500 dark:text-candidate-400 flex-shrink-0 mt-0.5" />
+        </div>
+
+        <ul className="space-y-2.5">
+          {CORE_TIPS.map((tip, i) => (
+            <li key={i} className="flex items-start gap-2.5 text-xs text-[#71717A] dark:text-[#9F9F9F]">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
               <span>{tip}</span>
             </li>
           ))}
         </ul>
-        <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
-          <button
-            type="button"
-            onClick={() => setExpanded((e) => !e)}
-            className="flex items-center gap-2 text-sm font-medium text-candidate-600 dark:text-candidate-400 hover:underline"
-          >
-            {expanded ? 'Less tips' : 'More tips'}
-            {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          </button>
-          <AnimatePresence>
-            {expanded && (
-              <motion.ul
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                className="space-y-2 mt-3 overflow-hidden"
-              >
-                {ADVANCED_TIPS.map((tip, i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400">
-                    <CheckCircle2 className="h-4 w-4 text-amber-500 dark:text-amber-400 flex-shrink-0 mt-0.5" />
-                    <span>{tip}</span>
-                  </li>
-                ))}
-              </motion.ul>
-            )}
-          </AnimatePresence>
-        </div>
+
+        <AnimatePresence>
+          {expanded && (
+            <motion.ul
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="space-y-2.5 mt-2.5 pt-2.5 border-t border-dashed border-[#E5E7EB] dark:border-[#363636] overflow-hidden"
+            >
+              {EXTENDED_TIPS.map((tip, i) => (
+                <li key={i} className="flex items-start gap-2.5 text-xs text-[#71717A] dark:text-[#9F9F9F]">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                  <span>{tip}</span>
+                </li>
+              ))}
+            </motion.ul>
+          )}
+        </AnimatePresence>
+      </div>
+
+      <div className="mt-4 pt-3 border-t border-[#E5E7EB] dark:border-[#363636]">
+        <button
+          type="button"
+          onClick={() => setExpanded((e) => !e)}
+          className="flex items-center gap-1.5 text-xs font-medium text-[#18181B] dark:text-[#EDEDED] hover:opacity-80 transition-opacity"
+        >
+          {expanded ? 'Fewer tips' : 'More tips'}
+          {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+        </button>
       </div>
     </motion.div>
   );

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { useTheme } from '@/contexts/ThemeContext';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 
 export default function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();

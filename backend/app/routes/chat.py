@@ -2,16 +2,15 @@
 Chat API routes for the AI chatbot.
 """
 
-from fastapi import APIRouter, HTTPException, Depends, Request, status, Query
-from typing import List, Optional
+from fastapi import APIRouter, HTTPException, Depends, Request, Query
+from typing import List
 from datetime import datetime, timezone
 
 from app.models.conversation import (
-    Conversation, ChatMessage, MessageRole,
+    CHAT_CONTEXT_VERSION, Conversation, ChatMessage, MessageRole,
     ChatRequest, ChatResponse, ConversationSummary
 )
 from app.services.chatbot import get_chatbot_service
-from app.services.rag import get_rag_service
 from app.routes.auth import get_current_user, require_admin
 from app.models.user import User
 from app.limiter import limiter
@@ -26,27 +25,24 @@ async def send_message(
 ):
     """
     Send a message to the AI chatbot and get a response.
-    Creates a new conversation if conversation_id is not provided.
+    Starts a new conversation if none was supplied or the supplied chat is legacy.
     """
-    chatbot = get_chatbot_service()
-    
-    # Ensure chatbot is initialized
-    await chatbot._initialize()
-    
-    # Get or create conversation
     conversation = None
+    conversation_reset = False
     if request.conversation_id:
         conversation = await Conversation.get(request.conversation_id)
-        if not conversation:
+        if not conversation or not conversation.is_active:
             raise HTTPException(status_code=404, detail="Conversation not found")
         if conversation.user_id != str(current_user.id):
             raise HTTPException(status_code=403, detail="Access denied")
+        if conversation.context_version != CHAT_CONTEXT_VERSION:
+            conversation = None
+            conversation_reset = True
     
     if not conversation:
         conversation = Conversation(
             user_id=str(current_user.id),
-            title="New Conversation",
-            messages=[]
+            context_version=CHAT_CONTEXT_VERSION,
         )
         await conversation.insert()
     
@@ -64,7 +60,8 @@ async def send_message(
         for msg in conversation.messages[:-1]  # Exclude current message
     ]
     
-    # Generate AI response with user context
+    chatbot = get_chatbot_service()
+    await chatbot._initialize()
     result = await chatbot.generate_response(
         user_message=request.message,
         conversation_history=history,
@@ -78,9 +75,7 @@ async def send_message(
         timestamp=datetime.now(timezone.utc),
         metadata={
             "model": result.get("model", "unknown"),
-            "rag_used": result.get("rag_used", False),
             "user_context_used": result.get("user_context_used", False),
-            "sources_count": len(result.get("sources", []))
         }
     )
     conversation.messages.append(assistant_msg)
@@ -96,8 +91,8 @@ async def send_message(
     return ChatResponse(
         conversation_id=str(conversation.id),
         message=result["response"],
-        sources=result.get("sources", []),
-        title=conversation.title
+        title=conversation.title,
+        conversation_reset=conversation_reset,
     )
 
 
@@ -127,7 +122,6 @@ async def send_message_anonymous(request: Request, body: ChatRequest):
     return ChatResponse(
         conversation_id="anonymous",
         message=result["response"],
-        sources=result.get("sources", []),
         title="Chat"
     )
 
@@ -140,9 +134,12 @@ async def list_conversations(
 ):
     """List user's conversations."""
     conversations = await Conversation.find(
-        Conversation.user_id == str(current_user.id),
-        Conversation.is_active == True
-    ).sort(-Conversation.updated_at).skip(skip).limit(limit).to_list()
+        {
+            "user_id": str(current_user.id),
+            "is_active": True,
+            "context_version": CHAT_CONTEXT_VERSION,
+        }
+    ).sort("-updated_at").skip(skip).limit(limit).to_list()
     
     return [
         ConversationSummary(
@@ -164,10 +161,12 @@ async def get_conversation(
 ):
     """Get a specific conversation with all messages."""
     conversation = await Conversation.get(conversation_id)
-    if not conversation:
+    if not conversation or not conversation.is_active:
         raise HTTPException(status_code=404, detail="Conversation not found")
     if conversation.user_id != str(current_user.id):
         raise HTTPException(status_code=403, detail="Access denied")
+    if conversation.context_version != CHAT_CONTEXT_VERSION:
+        raise HTTPException(status_code=404, detail="Conversation is unavailable")
     
     return {
         "id": str(conversation.id),
@@ -205,33 +204,23 @@ async def delete_conversation(
     return {"message": "Conversation deleted"}
 
 
-@router.post("/reindex")
+@router.post("/reindex", status_code=410)
 async def reindex_rag(current_user: User = Depends(require_admin)):
-    """Reindex all documents for RAG search."""
-    rag = get_rag_service()
-    await rag._initialize()
-    
-    if not rag.is_available():
-        raise HTTPException(status_code=503, detail="RAG service not available")
-    
-    result = await rag.reindex_all()
-    return result
+    """Reject requests from clients that still expose the legacy index action."""
+    raise HTTPException(status_code=410, detail="Legacy chat indexing is disabled")
 
 
 @router.get("/status")
 async def chatbot_status(current_user: User = Depends(get_current_user)):
     """Get chatbot and RAG status (requires authentication)."""
     chatbot = get_chatbot_service()
-    rag = get_rag_service()
-    
-    rag_stats = await rag.get_stats()
     
     return {
         "chatbot": {
             "available": chatbot.is_available(),
-            "model": "gemini-2.0-flash" if chatbot.is_available() else "fallback",
+            "model": chatbot.model_name if chatbot.is_available() else "fallback",
         },
-        "rag": rag_stats
+        "rag": {"available": False},
     }
 
 

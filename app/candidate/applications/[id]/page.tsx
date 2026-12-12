@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowLeft,
   Building,
@@ -12,9 +12,17 @@ import {
   AlertTriangle,
   Trash2,
   Loader2,
+  Sparkles,
+  Bot,
+  ArrowRight,
+  FileText,
+  ExternalLink,
+  X,
 } from 'lucide-react';
 import { ApplicationTimeline } from '@/components/candidate';
-import { getApplicationDetail, withdrawApplication, deleteApplication } from '@/lib/api';
+import { CandidatePrivateNotes } from '@/components/candidate/applications';
+import { getApplicationDetail, withdrawApplication, deleteApplication, updateExternalApplicationStatus } from '@/lib/api';
+import { getSafeExternalUrl } from '@/lib/url';
 
 export default function ApplicationDetailPage() {
   const params = useParams();
@@ -25,18 +33,31 @@ export default function ApplicationDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isUpdatingStage, setIsUpdatingStage] = useState(false);
   const [showWithdrawConfirm, setShowWithdrawConfirm] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!showWithdrawConfirm && !showDeleteConfirm) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (!isWithdrawing) setShowWithdrawConfirm(false);
+        if (!isDeleting) setShowDeleteConfirm(false);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [showWithdrawConfirm, showDeleteConfirm, isWithdrawing, isDeleting]);
 
   useEffect(() => {
     async function fetchApplication() {
       try {
         const data = await getApplicationDetail(applicationId);
         setApplication(data);
-      } catch (error: unknown) {
-        console.error('Failed to fetch application:', error);
-        setError(error instanceof Error ? error.message : 'Failed to load application');
+      } catch (err: unknown) {
+        console.error('Failed to fetch application:', err);
+        setError(err instanceof Error ? err.message : 'Failed to load application');
       } finally {
         setIsLoading(false);
       }
@@ -51,7 +72,6 @@ export default function ApplicationDetailPage() {
     setIsWithdrawing(true);
     try {
       await withdrawApplication(applicationId);
-      // Application is deleted — redirect back to list
       router.push('/candidate/applications');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to withdraw application');
@@ -71,29 +91,53 @@ export default function ApplicationDetailPage() {
   };
 
   const formatDate = (dateString: string) => {
+    if (!dateString) return '';
     const date = new Date(dateString);
+    if (Number.isNaN(date.getTime())) return '';
     return date.toLocaleDateString('en-US', {
-      month: 'long',
+      month: 'short',
       day: 'numeric',
       year: 'numeric',
     });
   };
 
-  const getScoreColor = (score: number) => {
-    if (score >= 75) return 'text-green-600 dark:text-green-400';
-    if (score >= 50) return 'text-yellow-600 dark:text-yellow-400';
-    return 'text-red-600 dark:text-red-400';
+  const isExternal = !!application?.is_external;
+  const platformLabel = application?.source_platform
+    ? application.source_platform.charAt(0).toUpperCase() + application.source_platform.slice(1)
+    : 'External';
+  const canWithdraw = application && !isExternal && !['hired', 'withdrawn', 'rejected'].includes(application.status);
+  const canDelete = application && (isExternal || ['withdrawn', 'rejected'].includes(application.status));
+
+  const handleStageUpdate = async (nextStatus: string) => {
+    if (!isExternal || nextStatus === application?.status || isUpdatingStage) return;
+    setIsUpdatingStage(true);
+    try {
+      const updated = await updateExternalApplicationStatus(applicationId, nextStatus);
+      setApplication(updated);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to update stage');
+    } finally {
+      setIsUpdatingStage(false);
+    }
   };
 
-  const canWithdraw = application && !['hired', 'withdrawn', 'rejected'].includes(application.status);
-  const canDelete = application && ['withdrawn', 'rejected'].includes(application.status);
+  const handlePracticeInterview = () => {
+    const role = application?.job_title || 'Software Engineer';
+    const company = application?.company ? ` at ${application.company}` : '';
+    const prompt = `I am preparing for an interview for the ${role} role${company}. Can you act as the interviewer and ask me 3 realistic interview questions?`;
+    window.dispatchEvent(
+      new CustomEvent('open-candidate-chat', {
+        detail: { prompt },
+      })
+    );
+  };
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen bg-[#F6F5F0] dark:bg-[#1E1E1E] flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-candidate-600 mx-auto" />
-          <p className="mt-4 text-gray-600 dark:text-gray-400">Loading application...</p>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#18181B] dark:border-white mx-auto" />
+          <p className="mt-3 text-xs font-mono uppercase tracking-wider text-[#71717A] dark:text-[#9F9F9F]">Retrieving application...</p>
         </div>
       </div>
     );
@@ -101,247 +145,510 @@ export default function ApplicationDetailPage() {
 
   if (error && !application) {
     return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="text-center py-12">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-            Application Not Found
-          </h2>
-          <p className="text-gray-600 dark:text-gray-400 mb-6">{error}</p>
-          <Link
-            href="/candidate/applications"
-            className="inline-flex items-center space-x-2 px-6 py-3 bg-candidate-600 text-white rounded-lg hover:bg-candidate-700 transition-colors"
-          >
-            <ArrowLeft className="h-5 w-5" />
-            <span>Back to Applications</span>
-          </Link>
+      <div className="min-h-screen bg-[#F6F5F0] dark:bg-[#1E1E1E] text-[#18181B] dark:text-[#EDEDED]">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+          <div className="text-center py-12 rounded-2xl border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#262626] p-8 shadow-xs">
+            <h2 className="text-xl font-normal font-editorial-serif text-[#18181B] dark:text-white mb-2">
+              Application Not Found
+            </h2>
+            <p className="text-xs text-[#71717A] dark:text-[#9F9F9F] mb-6">{error || 'This application record may have been archived.'}</p>
+            <Link
+              href="/candidate/applications"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#18181B] text-white hover:bg-neutral-800 dark:bg-white dark:text-[#18181B] dark:hover:bg-neutral-100 text-xs font-medium transition-colors shadow-xs"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to Applications</span>
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Back Button */}
-      <motion.div
-        initial={{ opacity: 0, x: -20 }}
-        animate={{ opacity: 1, x: 0 }}
-        className="mb-6"
-      >
-        <Link
-          href="/candidate/applications"
-          className="inline-flex items-center space-x-2 text-gray-600 dark:text-gray-400 hover:text-candidate-600 dark:hover:text-candidate-400 transition-colors"
-        >
-          <ArrowLeft className="h-5 w-5" />
-          <span>Back to Applications</span>
-        </Link>
-      </motion.div>
+    <div className="min-h-screen bg-[#F6F5F0] dark:bg-[#1E1E1E] text-[#18181B] dark:text-[#EDEDED]">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
 
-      {/* Application Header */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-white dark:bg-gray-800 rounded-xl p-6 mb-6 border border-gray-200 dark:border-gray-700"
-      >
-        <div className="flex items-start space-x-4">
-          <div className="w-16 h-16 bg-candidate-100 dark:bg-candidate-900/30 rounded-xl flex items-center justify-center flex-shrink-0">
-            <Building className="h-8 w-8 text-candidate-600" />
-          </div>
-          <div className="flex-1">
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-              {application.job_title || 'Unknown Position'}
-            </h1>
-            {application.company && (
-              <p className="text-lg text-gray-600 dark:text-gray-400">{application.company}</p>
-            )}
-            <div className="flex items-center mt-2 text-sm text-gray-500 dark:text-gray-400">
-              <Clock className="h-4 w-4 mr-1" />
-              Applied {formatDate(application.applied_at)}
-            </div>
-          </div>
-        </div>
-
-        {/* Actions */}
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Link
-            href="/candidate/messages"
-            className="inline-flex items-center space-x-2 px-4 py-2 bg-candidate-600 text-white rounded-lg hover:bg-candidate-700 transition-colors"
-          >
-            <MessageSquare className="h-4 w-4" />
-            <span>Message Recruiter</span>
-          </Link>
-
-          {canWithdraw && (
-            <button
-              onClick={() => setShowWithdrawConfirm(true)}
-              className="inline-flex items-center space-x-2 px-4 py-2 border border-red-300 text-red-600 dark:border-red-800 dark:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-            >
-              <AlertTriangle className="h-4 w-4" />
-              <span>Withdraw Application</span>
-            </button>
-          )}
-          {canDelete && (
-            <button
-              onClick={() => setShowDeleteConfirm(true)}
-              className="inline-flex items-center space-x-2 px-4 py-2 border border-red-300 text-red-600 dark:border-red-800 dark:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-            >
-              <Trash2 className="h-4 w-4" />
-              <span>Delete Application</span>
-            </button>
-          )}
-        </div>
-      </motion.div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Timeline */}
+        {/* Back Button */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="lg:col-span-2 bg-white dark:bg-gray-800 rounded-xl p-6 border border-gray-200 dark:border-gray-700"
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          className="mb-5"
         >
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-6">
-            Application Status
-          </h2>
-          <ApplicationTimeline
-            currentStatus={application.status}
-            statusHistory={application.status_history || []}
-          />
+          <Link
+            href="/candidate/applications"
+            className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-[#71717A] hover:text-[#18181B] dark:hover:text-white transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Back to Applications</span>
+          </Link>
         </motion.div>
 
-        {/* Sidebar */}
+        {error && (
+          <div className="mb-5 flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/40 text-xs text-rose-700 dark:text-rose-300">
+            <span className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 flex-shrink-0" />
+              {error}
+            </span>
+            <button
+              type="button"
+              onClick={() => setError('')}
+              aria-label="Dismiss error"
+              className="p-1 rounded hover:bg-rose-100 dark:hover:bg-rose-900/40"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Application Header Card */}
         <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.2 }}
-          className="space-y-6"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-2xl border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#262626] shadow-xs p-6 mb-6"
         >
-          {/* Match Score */}
-          {application.score_visible && application.score !== undefined && (
-            <div className="bg-white dark:bg-gray-800 rounded-xl p-6 border border-gray-200 dark:border-gray-700">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-                Match Score
-              </h3>
-              <div className="text-center">
-                <div className={`text-5xl font-bold ${getScoreColor(application.score)}`}>
-                  {Math.round(application.score)}%
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-xl bg-[#F4F4F5] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#363636] flex items-center justify-center flex-shrink-0 text-[#18181B] dark:text-white">
+              <Building className="h-5 w-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-normal font-editorial-serif text-[#18181B] dark:text-white tracking-tight">
+                  {application.job_title || 'Untitled Position'}
+                </h1>
+                {isExternal && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/40">
+                    External • {platformLabel}
+                  </span>
+                )}
+              </div>
+              {application.company && (
+                <p className="text-xs font-mono uppercase tracking-wider text-[#71717A] dark:text-[#9F9F9F] mt-0.5">{application.company}</p>
+              )}
+              <div className="flex items-center gap-1 mt-2 text-[11px] font-mono text-[#71717A] dark:text-[#9F9F9F]">
+                <Clock className="h-3 w-3" />
+                <span>{isExternal ? 'Tracked since' : 'Submitted'} {formatDate(application.applied_at)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Action Row */}
+          <div className="mt-5 pt-4 border-t border-[#E5E7EB] dark:border-[#363636] flex flex-wrap items-center gap-2.5">
+            {isExternal ? (
+              <>
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#E5E7EB] dark:border-[#363636] bg-[#F8F9FD] dark:bg-[#18181B]">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-[#71717A] dark:text-[#9F9F9F]">
+                    Pipeline Stage:
+                  </span>
+                  <select
+                    value={application.status}
+                    disabled={isUpdatingStage}
+                    onChange={(e) => handleStageUpdate(e.target.value)}
+                    aria-label="Update external application stage"
+                    className="bg-transparent text-xs font-mono font-semibold text-[#18181B] dark:text-white focus:outline-none disabled:opacity-50"
+                  >
+                    <option value="applied" className="bg-white dark:bg-[#18181B]">Applied</option>
+                    <option value="screening" className="bg-white dark:bg-[#18181B]">Screening</option>
+                    <option value="interview" className="bg-white dark:bg-[#18181B]">Interview</option>
+                    <option value="offer" className="bg-white dark:bg-[#18181B]">Offer</option>
+                    <option value="hired" className="bg-white dark:bg-[#18181B]">Hired</option>
+                    <option value="rejected" className="bg-white dark:bg-[#18181B]">Rejected</option>
+                  </select>
                 </div>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
-                  Based on your resume and job requirements
+                {(() => {
+                  const safeExternalUrl = getSafeExternalUrl(application.external_apply_url);
+                  return safeExternalUrl ? (
+                    <a
+                      href={safeExternalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium bg-[#18181B] text-white hover:bg-neutral-800 dark:bg-white dark:text-[#18181B] dark:hover:bg-neutral-100 transition-colors shadow-xs"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span>Open {platformLabel} Posting</span>
+                    </a>
+                  ) : null;
+                })()}
+              </>
+            ) : (
+              <Link
+                href="/candidate/messages"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium bg-[#18181B] text-white hover:bg-neutral-800 dark:bg-white dark:text-[#18181B] dark:hover:bg-neutral-100 transition-colors shadow-xs"
+              >
+                <MessageSquare className="h-3.5 w-3.5" />
+                <span>Contact Hiring Team</span>
+              </Link>
+            )}
+
+            {application.job_id && (
+              <Link
+                href={`/candidate/jobs/${application.job_id}`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#18181B] text-[#18181B] dark:text-white hover:bg-[#F4F4F5] dark:hover:bg-[#27272A] transition-colors shadow-xs"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span>View Job Details</span>
+              </Link>
+            )}
+
+            {canWithdraw && (
+              <button
+                type="button"
+                onClick={() => setShowWithdrawConfirm(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium border border-rose-200 dark:border-rose-900/40 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors shadow-xs"
+              >
+                <AlertTriangle className="h-3.5 w-3.5" />
+                <span>Withdraw Application</span>
+              </button>
+            )}
+            {canDelete && (
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirm(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium border border-rose-200 dark:border-rose-900/40 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors shadow-xs"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>{isExternal ? 'Remove Tracking' : 'Delete Record'}</span>
+              </button>
+            )}
+          </div>
+        </motion.div>
+
+        {/* Next Best Action Banner */}
+        {application.status === 'interview' && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-6 p-5 rounded-2xl border border-emerald-200 dark:border-emerald-800/40 bg-emerald-50/50 dark:bg-emerald-950/20 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div className="flex items-start gap-3.5">
+              <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 flex items-center justify-center flex-shrink-0">
+                <Sparkles className="h-4 w-4" />
+              </div>
+              <div>
+                <h3 className="text-xs font-semibold text-emerald-900 dark:text-emerald-200 uppercase tracking-wider font-mono">
+                  Interview Round Preparation
+                </h3>
+                <p className="text-xs text-emerald-800/90 dark:text-emerald-300/90 mt-0.5 leading-relaxed">
+                  Prepare for your upcoming round. Practice role-tailored mock questions with your AI career assistant.
                 </p>
               </div>
             </div>
-          )}
+            <button
+              type="button"
+              onClick={handlePracticeInterview}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-medium bg-[#18181B] text-white hover:bg-neutral-800 dark:bg-white dark:text-[#18181B] dark:hover:bg-neutral-100 shadow-xs transition-colors flex-shrink-0"
+            >
+              <Bot className="h-3.5 w-3.5" />
+              Practice Interview
+            </button>
+          </motion.div>
+        )}
 
-          {/* Feedback */}
-          {application.feedback && (
-            <div className="bg-white dark:bg-gray-800 rounded-xl p-6 border border-gray-200 dark:border-gray-700">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-                Recruiter Feedback
-              </h3>
-              <div className="bg-candidate-50 dark:bg-candidate-900/20 rounded-lg p-4">
-                <p className="text-gray-700 dark:text-gray-300 text-sm">
-                  {application.feedback}
+        {application.status === 'offer' && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-6 p-5 rounded-2xl border border-emerald-200 dark:border-emerald-800/40 bg-emerald-50/50 dark:bg-emerald-950/20 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div className="flex items-start gap-3.5">
+              <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 flex items-center justify-center flex-shrink-0">
+                <Sparkles className="h-4 w-4" />
+              </div>
+              <div>
+                <h3 className="text-xs font-semibold text-emerald-900 dark:text-emerald-200 uppercase tracking-wider font-mono">
+                  Formal Offer Extended
+                </h3>
+                <p className="text-xs text-emerald-800/90 dark:text-emerald-300/90 mt-0.5 leading-relaxed">
+                  Review compensation package benchmarks and confirm your start timeline with the hiring team.
                 </p>
-                {application.feedback_at && (
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-                    Received {formatDate(application.feedback_at)}
+              </div>
+            </div>
+            <Link
+              href="/candidate"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#18181B] text-[#18181B] dark:text-white hover:bg-[#F4F4F5] dark:hover:bg-[#27272A] shadow-xs transition-colors flex-shrink-0"
+            >
+              Salary Benchmarks
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </motion.div>
+        )}
+
+        {application.status === 'rejected' && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-6 p-5 rounded-2xl border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#262626] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div>
+              <h3 className="text-xs font-semibold text-[#18181B] dark:text-white uppercase tracking-wider font-mono">
+                Explore Open Opportunities
+              </h3>
+              <p className="text-xs text-[#71717A] dark:text-[#9F9F9F] mt-0.5 leading-relaxed">
+                Discover matching roles actively hiring for your verified skill set.
+              </p>
+            </div>
+            <Link
+              href="/candidate/jobs"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium bg-[#18181B] text-white hover:bg-neutral-800 dark:bg-white dark:text-[#18181B] dark:hover:bg-neutral-100 shadow-xs transition-colors flex-shrink-0"
+            >
+              Browse Open Roles
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </motion.div>
+        )}
+
+        {/* Content Grid: Timeline + Sidebar */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Timeline Card */}
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.05 }}
+            className="lg:col-span-2 rounded-2xl border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#262626] shadow-xs p-6"
+          >
+            <h2 className="text-xs font-mono uppercase tracking-wider text-[#18181B] dark:text-white font-semibold mb-6">
+              Recruitment Progression
+            </h2>
+            <ApplicationTimeline
+              currentStatus={application.status}
+              statusHistory={application.status_history || []}
+              isExternal={isExternal}
+            />
+          </motion.div>
+
+          {/* Sidebar Modules */}
+          <motion.div
+            initial={{ opacity: 0, x: 8 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.1 }}
+            className="space-y-6"
+          >
+            {/* Match Score */}
+            {application.score_visible && application.score != null && (
+              <div className="rounded-2xl border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#262626] shadow-xs p-5">
+                <h3 className="text-xs font-mono uppercase tracking-wider text-[#18181B] dark:text-white font-semibold mb-3">
+                  Match Score
+                </h3>
+                <div className="p-4 rounded-xl border border-[#E5E7EB] dark:border-[#363636] bg-[#F8F9FD] dark:bg-[#18181B] text-center">
+                  <div className="text-3xl font-bold font-mono tabular-nums text-[#18181B] dark:text-white">
+                    {Math.round(application.score)}%
+                  </div>
+                  <p className="text-[11px] text-[#71717A] dark:text-[#9F9F9F] mt-1">
+                    Resume compatibility index
                   </p>
+                </div>
+                {application.job_id && (
+                  <div className="mt-3 pt-3 border-t border-[#E5E7EB] dark:border-[#363636] text-center">
+                    <Link
+                      href={`/candidate/resume/insights?jobId=${encodeURIComponent(application.job_id)}&tab=job-match`}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#18181B] dark:text-white hover:underline"
+                    >
+                      View ATS Score Breakdown
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Submitted Materials Snapshot */}
+            <div className="rounded-2xl border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#262626] shadow-xs p-5">
+              <h3 className="text-xs font-mono uppercase tracking-wider text-[#18181B] dark:text-white font-semibold mb-3">
+                Submitted Materials
+              </h3>
+              <div className="p-3.5 rounded-xl border border-[#E5E7EB] dark:border-[#363636] bg-[#F8F9FD] dark:bg-[#18181B] space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 text-[#71717A] dark:text-[#9F9F9F]">
+                    <FileText className="h-3.5 w-3.5" />
+                    Resume Document
+                  </span>
+                  <span className="font-mono text-[11px] font-medium text-[#18181B] dark:text-white">Active Profile</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 text-[#71717A] dark:text-[#9F9F9F]">
+                    <Clock className="h-3.5 w-3.5" />
+                    Submission Date
+                  </span>
+                  <span className="font-mono text-[11px] text-[#18181B] dark:text-white">{formatDate(application.applied_at)}</span>
+                </div>
+                {application.job_id && (
+                  <div className="pt-2.5 border-t border-[#E5E7EB] dark:border-[#363636]">
+                    <Link
+                      href={`/candidate/resume/insights?jobId=${encodeURIComponent(application.job_id)}&tab=job-match`}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#18181B] dark:text-white hover:underline"
+                    >
+                      Optimize Resume for this Role
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  </div>
                 )}
               </div>
             </div>
+
+            {/* Candidate Private Notes */}
+            <CandidatePrivateNotes
+              applicationId={applicationId}
+              roleTitle={application.job_title}
+              initialNotes={application.candidate_notes}
+              onNotesSaved={(savedNotes) =>
+                setApplication((prev: any) => (prev ? { ...prev, candidate_notes: savedNotes } : prev))
+              }
+            />
+
+            {/* Feedback */}
+            {application.feedback && (
+              <div className="rounded-2xl border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#262626] shadow-xs p-5">
+                <h3 className="text-xs font-mono uppercase tracking-wider text-[#18181B] dark:text-white font-semibold mb-3">
+                  Recruiter Feedback
+                </h3>
+                <div className="rounded-xl border border-[#E5E7EB] dark:border-[#363636] bg-[#F8F9FD] dark:bg-[#18181B] p-3.5">
+                  <p className="text-xs text-[#18181B] dark:text-white leading-relaxed">
+                    {application.feedback}
+                  </p>
+                  {application.feedback_at && (
+                    <p className="text-[10px] font-mono text-[#71717A] dark:text-[#9F9F9F] mt-2">
+                      Logged {formatDate(application.feedback_at)}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </motion.div>
+        </div>
+
+        {/* Withdraw Confirmation Modal */}
+        <AnimatePresence>
+          {showWithdrawConfirm && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => !isWithdrawing && setShowWithdrawConfirm(false)}
+              className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center z-50 p-4"
+            >
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="withdraw-modal-title"
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                onClick={(e) => e.stopPropagation()}
+                className="bg-white dark:bg-[#1E1E1E] border border-[#E5E7EB] dark:border-[#363636] rounded-2xl p-6 max-w-md w-full shadow-xl"
+              >
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 flex items-center justify-center flex-shrink-0">
+                    <AlertTriangle className="h-4 w-4" />
+                  </div>
+                  <h3 id="withdraw-modal-title" className="text-sm font-semibold text-[#18181B] dark:text-white">
+                    Withdraw Application?
+                  </h3>
+                </div>
+                <p className="text-xs text-[#71717A] dark:text-[#9F9F9F] mb-4 leading-relaxed">
+                  This will permanently retract your submission for{' '}
+                  <strong className="text-[#18181B] dark:text-white">{application.job_title}</strong>. You may reapply if the role remains open.
+                </p>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowWithdrawConfirm(false)}
+                    disabled={isWithdrawing}
+                    className="px-3.5 py-2 rounded-xl text-xs font-medium border border-[#E5E7EB] dark:border-[#363636] text-[#71717A] dark:text-[#9F9F9F] hover:text-[#18181B] dark:hover:text-white hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleWithdraw}
+                    disabled={isWithdrawing}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 transition-colors shadow-xs"
+                  >
+                    {isWithdrawing ? (
+                      <>
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        Withdrawing…
+                      </>
+                    ) : (
+                      'Confirm Withdrawal'
+                    )}
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
           )}
-        </motion.div>
+        </AnimatePresence>
+
+        {/* Delete Confirmation Modal */}
+        <AnimatePresence>
+          {showDeleteConfirm && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => !isDeleting && setShowDeleteConfirm(false)}
+              className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center z-50 p-4"
+            >
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="delete-modal-title"
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                onClick={(e) => e.stopPropagation()}
+                className="bg-white dark:bg-[#1E1E1E] border border-[#E5E7EB] dark:border-[#363636] rounded-2xl p-6 max-w-md w-full shadow-xl"
+              >
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 flex items-center justify-center flex-shrink-0">
+                    <Trash2 className="h-4 w-4" />
+                  </div>
+                  <h3 id="delete-modal-title" className="text-sm font-semibold text-[#18181B] dark:text-white">
+                    {isExternal ? 'Remove External Tracking?' : 'Delete Application Record?'}
+                  </h3>
+                </div>
+                <p className="text-xs text-[#71717A] dark:text-[#9F9F9F] mb-4 leading-relaxed">
+                  {isExternal ? (
+                    <>
+                      This will remove{' '}
+                      <strong className="text-[#18181B] dark:text-white">{application.job_title}</strong> from your HireQ tracking list. Your application on the external site is unaffected.
+                    </>
+                  ) : (
+                    <>
+                      This will purge this entry for{' '}
+                      <strong className="text-[#18181B] dark:text-white">{application.job_title}</strong> from your records.
+                    </>
+                  )}
+                </p>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowDeleteConfirm(false)}
+                    disabled={isDeleting}
+                    className="px-3.5 py-2 rounded-xl text-xs font-medium border border-[#E5E7EB] dark:border-[#363636] text-[#71717A] dark:text-[#9F9F9F] hover:text-[#18181B] dark:hover:text-white hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDelete}
+                    disabled={isDeleting}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 transition-colors shadow-xs"
+                  >
+                    {isDeleting ? (
+                      <>
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        {isExternal ? 'Removing…' : 'Deleting…'}
+                      </>
+                    ) : (
+                      isExternal ? 'Remove Tracking' : 'Delete Record'
+                    )}
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
-
-      {/* Withdraw Confirmation Modal */}
-      {showWithdrawConfirm && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="bg-white dark:bg-gray-800 rounded-xl p-6 max-w-md w-full"
-          >
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-red-500/10 flex items-center justify-center">
-                <AlertTriangle className="h-5 w-5 text-red-500" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                Withdraw Application?
-              </h3>
-            </div>
-            <p className="text-gray-600 dark:text-gray-400 mb-6 ml-[52px]">
-              This will permanently withdraw and remove your application for{' '}
-              <strong>{application.job_title}</strong>. You can reapply later if the role is still open.
-            </p>
-            <div className="flex justify-end space-x-3">
-              <button
-                onClick={() => setShowWithdrawConfirm(false)}
-                disabled={isWithdrawing}
-                className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleWithdraw}
-                disabled={isWithdrawing}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50"
-              >
-                {isWithdrawing ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Withdrawing...
-                  </>
-                ) : 'Withdraw'}
-              </button>
-            </div>
-          </motion.div>
-        </div>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {showDeleteConfirm && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="bg-white dark:bg-gray-800 rounded-xl p-6 max-w-md w-full"
-          >
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-red-500/10 flex items-center justify-center">
-                <Trash2 className="h-5 w-5 text-red-500" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                Delete Application?
-              </h3>
-            </div>
-            <p className="text-gray-600 dark:text-gray-400 mb-6 ml-[52px]">
-              This will permanently delete your application for{' '}
-              <strong>{application.job_title}</strong>. This action can&apos;t be undone.
-            </p>
-            <div className="flex justify-end space-x-3">
-              <button
-                onClick={() => setShowDeleteConfirm(false)}
-                disabled={isDeleting}
-                className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleDelete}
-                disabled={isDeleting}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50"
-              >
-                {isDeleting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Deleting...
-                  </>
-                ) : 'Delete'}
-              </button>
-            </div>
-          </motion.div>
-        </div>
-      )}
     </div>
   );
 }

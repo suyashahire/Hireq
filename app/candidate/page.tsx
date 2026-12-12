@@ -1,20 +1,16 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import {
   Briefcase,
   FileText,
   MessageSquare,
   Search,
   ArrowRight,
-  Sparkles,
   ChevronRight,
   Target,
-  CheckCircle2,
-  Building,
-  MapPin,
   Clock,
   Award,
   TrendingUp,
@@ -22,52 +18,57 @@ import {
   Upload,
   Users,
   Zap,
-  Star,
-  Eye,
-  BarChart3,
-  Rocket,
   Shield,
   Brain,
-  ArrowUpRight,
 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import {
   getCandidateApplications,
-  getOpenJobs,
+  getOpenJobsFeed,
   getCandidateDashboardStats,
   getCandidateProfile,
+  getCandidateResume,
   getUnreadCount,
   type CandidateDashboardStats,
   type CandidateApplication,
   type JobDescriptionResponse,
 } from '@/lib/api';
 import { useRealtimeUpdates } from '@/hooks/useRealtimeUpdates';
+import {
+  ShareableProfilePill,
+  ApplicationFunnelStepper,
+  CuratedJobsShelf,
+  RecruiterActivityTicker,
+  DailyQuestionCard,
+  DeadlinesCalendarWidget,
+  MarketSalaryBenchmarkCard,
+} from '@/components/candidate/home';
 
 /* ═══════════════════════════════════════════
    Skeleton
    ═══════════════════════════════════════════ */
 function CandidateHomeSkeleton() {
   const shimmer =
-    'relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_1.5s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/10 before:to-transparent';
+    'relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_1.5s_infinite] before:bg-gradient-to-r before:from-transparent before:via-black/5 dark:before:via-white/5 before:to-transparent';
   const bar = (w: string, h = 'h-4') =>
-    `${h} ${w} rounded-lg bg-gray-200 dark:bg-gray-800 ${shimmer}`;
+    `${h} ${w} rounded-lg bg-[#E5E7EB] dark:bg-[#363636] ${shimmer}`;
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-[#F6F5F0] dark:bg-[#1E1E1E]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        <div className="mb-12 text-center">
-          <div className={`${bar('w-40', 'h-5')} mx-auto`} />
+        <div className="mb-10 text-center">
+          <div className={`${bar('w-32', 'h-4')} mx-auto`} />
           <div className={`${bar('w-80', 'h-10')} mx-auto mt-4`} />
-          <div className={`${bar('w-64', 'h-5')} mx-auto mt-3`} />
+          <div className={`${bar('w-64', 'h-4')} mx-auto mt-3`} />
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="bg-white dark:bg-gray-900 rounded-2xl p-6 border border-gray-200 dark:border-gray-800 h-44" />
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="bg-white dark:bg-[#262626] rounded-2xl p-6 border border-[#E5E7EB] dark:border-[#363636] h-36" />
           ))}
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 border border-gray-200 dark:border-gray-800 h-72" />
-          <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 border border-gray-200 dark:border-gray-800 h-72" />
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+          <div className="lg:col-span-2 bg-white dark:bg-[#262626] rounded-2xl p-6 border border-[#E5E7EB] dark:border-[#363636] h-80" />
+          <div className="lg:col-span-3 bg-white dark:bg-[#262626] rounded-2xl p-6 border border-[#E5E7EB] dark:border-[#363636] h-80" />
         </div>
       </div>
     </div>
@@ -85,15 +86,33 @@ function getGreeting(): string {
 }
 
 /* ═══════════════════════════════════════════
-   Activity item
+   Activity item status styling
    ═══════════════════════════════════════════ */
-const STATUS_COLORS: Record<string, { dot: string; bg: string; text: string }> = {
-  applied: { dot: 'bg-blue-500', bg: 'bg-blue-50 dark:bg-blue-900/20', text: 'text-blue-700 dark:text-blue-400' },
-  screening: { dot: 'bg-amber-500', bg: 'bg-amber-50 dark:bg-amber-900/20', text: 'text-amber-700 dark:text-amber-400' },
-  interview: { dot: 'bg-purple-500', bg: 'bg-purple-50 dark:bg-purple-900/20', text: 'text-purple-700 dark:text-purple-400' },
-  offer: { dot: 'bg-green-500', bg: 'bg-green-50 dark:bg-green-900/20', text: 'text-green-700 dark:text-green-400' },
-  hired: { dot: 'bg-emerald-500', bg: 'bg-emerald-50 dark:bg-emerald-900/20', text: 'text-emerald-700 dark:text-emerald-400' },
-  rejected: { dot: 'bg-red-500', bg: 'bg-red-50 dark:bg-red-900/20', text: 'text-red-700 dark:text-red-400' },
+const STATUS_COLORS: Record<string, { dot: string; badge: string }> = {
+  applied: {
+    dot: 'bg-zinc-500',
+    badge: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700',
+  },
+  screening: {
+    dot: 'bg-amber-500',
+    badge: 'bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400 border border-amber-200 dark:border-amber-800/40',
+  },
+  interview: {
+    dot: 'bg-emerald-500',
+    badge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40',
+  },
+  offer: {
+    dot: 'bg-emerald-600',
+    badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/50 font-semibold',
+  },
+  hired: {
+    dot: 'bg-emerald-500',
+    badge: 'bg-[#18181B] text-white dark:bg-white dark:text-[#18181B] font-semibold',
+  },
+  rejected: {
+    dot: 'bg-rose-500',
+    badge: 'bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-400 border border-rose-200 dark:border-rose-800/40',
+  },
 };
 
 function formatTimeAgo(dateStr?: string): string {
@@ -113,42 +132,58 @@ function formatTimeAgo(dateStr?: string): string {
    Main Page
    ═══════════════════════════════════════════ */
 export default function CandidateHomePage() {
-  const { user } = useStore();
+  const { user, setUnreadMessagesCount } = useStore();
   const [isLoading, setIsLoading] = useState(true);
 
   const [dashStats, setDashStats] = useState<CandidateDashboardStats | null>(null);
   const [applications, setApplications] = useState<CandidateApplication[]>([]);
   const [openJobs, setOpenJobs] = useState<JobDescriptionResponse[]>([]);
+  const [openJobsTotal, setOpenJobsTotal] = useState<number>(0);
   const [profile, setProfile] = useState<any>(null);
+  const [resumeSkills, setResumeSkills] = useState<string[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [stageFilter, setStageFilter] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [statsRes, appsRes, jobsRes, profileRes, unreadRes] = await Promise.all([
+      const [statsRes, appsRes, feedRes, profileRes, resumeRes, unreadRes] = await Promise.all([
         getCandidateDashboardStats().catch(() => null),
         getCandidateApplications().catch(() => ({ applications: [] })),
-        getOpenJobs().catch(() => []),
+        getOpenJobsFeed({ page: 1, limit: 24, sort_by: 'match' }).catch(() => null),
         getCandidateProfile().catch(() => null),
+        getCandidateResume().catch(() => null),
         getUnreadCount().catch(() => ({ unread_count: 0 })),
       ]);
       if (statsRes) setDashStats(statsRes);
       setApplications(appsRes.applications || []);
-      setOpenJobs(jobsRes || []);
+      setOpenJobs(feedRes?.jobs || []);
+      setOpenJobsTotal(feedRes?.total || (feedRes?.jobs?.length ?? 0));
       if (profileRes) setProfile(profileRes);
-      setUnreadCount(unreadRes.unread_count || 0);
+      const normResume = resumeRes && ('resume' in resumeRes) ? resumeRes.resume : resumeRes;
+      setResumeSkills(normResume?.parsed_data?.skills || []);
+      const unread = unreadRes.unread_count || 0;
+      setUnreadCount(unread);
+      setUnreadMessagesCount(unread);
     } catch (err) {
       console.error('Failed to fetch candidate data:', err);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [setUnreadMessagesCount]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
   useRealtimeUpdates({
     onEvent: (event) => {
-      if (['application_update', 'new_message', 'interview_scheduled'].includes(event.type)) {
+      if ([
+        'application_update',
+        'application_status_changed',
+        'pipeline_status_changed',
+        'new_message',
+        'messages_read',
+        'interview_scheduled',
+      ].includes(event.type)) {
         fetchData();
       }
     },
@@ -157,454 +192,361 @@ export default function CandidateHomePage() {
   /* ── Derived ── */
   const firstName = (profile?.name || user?.name || 'there').split(' ')[0];
   const totalApps = dashStats?.total ?? applications.length;
-  const interviewCount = dashStats?.interview ?? applications.filter(a => a.status === 'interview').length;
-  const offerCount = dashStats?.offers ?? applications.filter(a => a.status === 'offer').length;
+  const appliedCount = applications.filter((a) => a.status === 'applied').length;
+  const screeningCount = applications.filter((a) => a.status === 'screening').length;
+  const interviewCount = dashStats?.interview ?? applications.filter((a) => a.status === 'interview').length;
+  const offerCount = dashStats?.offers ?? applications.filter((a) => a.status === 'offer').length;
   const upcomingInterviews = dashStats?.upcoming_interviews ?? [];
-  const recentApps = [...applications]
-    .sort((a, b) => new Date(b.applied_at || b.created_at || 0).getTime() - new Date(a.applied_at || a.created_at || 0).getTime())
-    .slice(0, 4);
-  const featuredJobs = openJobs.slice(0, 6);
+
+  const combinedSkills = useMemo(() => {
+    return Array.from(new Set([...(profile?.skills || []), ...resumeSkills].filter(Boolean)));
+  }, [profile?.skills, resumeSkills]);
+
+  const appliedJobIds = useMemo(() => {
+    return new Map(applications.map((a) => [a.job_id || a.id, a.status || 'applied']));
+  }, [applications]);
+
+  const displayedApps = useMemo(() => {
+    let list = [...applications];
+    if (stageFilter) {
+      list = list.filter((a) => a.status === stageFilter);
+    }
+    return list
+      .sort((a, b) => new Date(b.applied_at || b.created_at || 0).getTime() - new Date(a.applied_at || a.created_at || 0).getTime())
+      .slice(0, 5);
+  }, [applications, stageFilter]);
 
   if (isLoading) return <CandidateHomeSkeleton />;
 
   return (
-    <div className="min-h-screen">
-      {/* ═══ Background ═══ */}
-      <div className="fixed inset-0 -z-10 pointer-events-none">
-        <div className="absolute inset-0 bg-gray-50 dark:bg-gray-950" />
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[600px] bg-gradient-to-b from-candidate-500/[0.06] via-cyan-500/[0.03] to-transparent dark:from-candidate-500/[0.04] dark:via-cyan-500/[0.02]" />
-        <div className="absolute top-32 -left-32 w-96 h-96 rounded-full bg-candidate-500/[0.05] blur-3xl" />
-        <div className="absolute top-64 -right-32 w-80 h-80 rounded-full bg-cyan-500/[0.05] blur-3xl" />
-      </div>
-
+    <div className="min-h-screen bg-[#F6F5F0] dark:bg-[#1E1E1E] text-[#18181B] dark:text-[#EDEDED]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
 
         {/* ═══════════════════════════════════
-            HERO — Greeting + CTA
+            HERO — Architectural Greeting + Actions
            ═══════════════════════════════════ */}
         <motion.section
-          initial={{ opacity: 0, y: 16 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          className="relative mb-10"
+          transition={{ duration: 0.35 }}
+          className="relative mb-8"
         >
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-gray-900 via-gray-900 to-gray-800 dark:from-gray-900 dark:via-gray-900/95 dark:to-gray-800/80 border border-gray-800 dark:border-gray-700/50 p-8 sm:p-10 lg:p-12">
-            {/* Decorative mesh */}
-            <div className="absolute inset-0 pointer-events-none overflow-hidden">
-              <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-candidate-500/15 blur-3xl" />
-              <div className="absolute -bottom-24 -left-16 w-72 h-72 rounded-full bg-cyan-500/10 blur-3xl" />
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] rounded-full bg-candidate-600/[0.06] blur-[100px]" />
-              {/* Subtle grid pattern */}
-              <div className="absolute inset-0 opacity-[0.03]"
-                style={{
-                  backgroundImage: 'linear-gradient(rgba(255,255,255,.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.1) 1px, transparent 1px)',
-                  backgroundSize: '40px 40px'
-                }}
-              />
-            </div>
-
+          <div className="relative rounded-3xl bg-white dark:bg-[#262626] border border-[#E5E7EB] dark:border-[#363636] p-7 sm:p-10 shadow-xs overflow-hidden">
             <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-              <div className="flex-1">
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.1 }}
-                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-candidate-500/15 border border-candidate-500/20 text-candidate-400 text-xs font-semibold tracking-wide uppercase mb-5"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {getGreeting()}
-                </motion.div>
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white leading-[1.1] mb-4">
+              <div className="flex-1 max-w-2xl">
+                <div className="flex flex-wrap items-center gap-2 mb-4">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F4F4F5] dark:bg-[#2F2F31] border border-[#E5E7EB] dark:border-[#363636] text-[#71717A] dark:text-[#9F9F9F] text-xs font-mono uppercase tracking-wider">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    {getGreeting()} • Candidate Workspace
+                  </div>
+                  <ShareableProfilePill
+                    userName={profile?.name || user?.name}
+                    publicSlug={profile?.public_slug}
+                    isPublic={profile?.is_public_profile}
+                  />
+                </div>
+                
+                <h1 className="font-editorial-serif text-3xl sm:text-4xl lg:text-5xl font-normal tracking-tight text-[#18181B] dark:text-[#EDEDED] leading-[1.15] mb-3">
                   {firstName !== 'there' ? (
-                    <>Hey {firstName},<br /><span className="bg-gradient-to-r from-candidate-400 to-cyan-400 bg-clip-text text-transparent">let&apos;s find your next role</span></>
+                    <>Hey {firstName}, let&apos;s find your next role.</>
                   ) : (
-                    <>Your career journey<br /><span className="bg-gradient-to-r from-candidate-400 to-cyan-400 bg-clip-text text-transparent">starts here</span></>
+                    <>Your career trajectory, clearly aligned.</>
                   )}
                 </h1>
-                <p className="text-gray-400 text-base sm:text-lg max-w-lg leading-relaxed">
+                
+                <p className="text-[#71717A] dark:text-[#9F9F9F] text-sm sm:text-base leading-relaxed mb-6">
                   {totalApps > 0
-                    ? `You have ${totalApps} active application${totalApps > 1 ? 's' : ''}${interviewCount > 0 ? ` and ${interviewCount} interview${interviewCount > 1 ? 's' : ''} lined up` : ''}. Keep the momentum going.`
-                    : 'Explore opportunities, track applications, and land your dream job — all in one place.'}
+                    ? `You have ${totalApps} active application${totalApps > 1 ? 's' : ''}${interviewCount > 0 ? ` and ${interviewCount} interview${interviewCount > 1 ? 's' : ''} in progress` : ''}. Review updates, submit materials, and track recruiter feedback.`
+                    : 'Explore open jobs, check your ATS resume score, and manage your profile.'}
                 </p>
 
-                <div className="flex flex-wrap items-center gap-3 mt-7">
-                  <Link href="/candidate/jobs">
-                    <motion.button
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      className="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl text-sm font-semibold bg-gradient-to-r from-candidate-500 to-cyan-500 hover:from-candidate-600 hover:to-cyan-600 text-white shadow-lg shadow-candidate-500/20 transition-all"
-                    >
-                      <Search className="h-4 w-4" />
-                      Explore Jobs
-                    </motion.button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/candidate/jobs"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-medium bg-[#18181B] text-white hover:bg-neutral-800 dark:bg-[#EDEDED] dark:text-[#1E1E1E] dark:hover:bg-white transition-colors shadow-xs"
+                  >
+                    <Search className="h-3.5 w-3.5" />
+                    Explore Open Positions
                   </Link>
-                  <Link href="/candidate/resume">
-                    <motion.button
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      className="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl text-sm font-semibold bg-white/10 hover:bg-white/15 text-white border border-white/10 backdrop-blur-sm transition-all"
-                    >
-                      <Upload className="h-4 w-4" />
-                      Upload Resume
-                    </motion.button>
+                  <Link
+                    href="/candidate/resume"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-medium border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#18181B] text-[#18181B] dark:text-white hover:bg-[#F4F4F5] dark:hover:bg-[#27272A] transition-colors"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    Manage Resume
                   </Link>
                 </div>
               </div>
 
-              {/* Right side — mini stats */}
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: 0.25, duration: 0.35 }}
-                className="hidden lg:grid grid-cols-2 gap-3 w-72 flex-shrink-0"
-              >
+              {/* Right side — Architectural Key Metrics */}
+              <div className="grid grid-cols-2 gap-3 w-full sm:w-72 flex-shrink-0">
                 {[
-                  { label: 'Applications', value: totalApps, icon: FileText, color: 'from-candidate-500/20 to-candidate-500/5 border-candidate-500/20' },
-                  { label: 'Interviews', value: interviewCount, icon: Users, color: 'from-purple-500/20 to-purple-500/5 border-purple-500/20' },
-                  { label: 'Offers', value: offerCount, icon: Award, color: 'from-green-500/20 to-green-500/5 border-green-500/20' },
-                  { label: 'New Jobs', value: openJobs.length, icon: Briefcase, color: 'from-cyan-500/20 to-cyan-500/5 border-cyan-500/20' },
-                ].map((stat, i) => (
-                  <motion.div
+                  { label: 'Applications', value: totalApps, icon: FileText },
+                  { label: 'Interviews', value: interviewCount, icon: Users },
+                  { label: 'Offers', value: offerCount, icon: Award },
+                  { label: 'Open Jobs', value: openJobsTotal || openJobs.length, icon: Briefcase },
+                ].map((stat) => (
+                  <div
                     key={stat.label}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.3 + i * 0.06 }}
-                    className={`rounded-xl bg-gradient-to-br ${stat.color} border p-4 backdrop-blur-sm`}
+                    className="rounded-2xl border border-[#E5E7EB] dark:border-[#363636] bg-[#F8F9FD] dark:bg-[#18181B] p-4 transition-colors"
                   >
-                    <stat.icon className="h-4 w-4 text-gray-400 mb-2" />
-                    <p className="text-2xl font-bold text-white tabular-nums">{stat.value}</p>
-                    <p className="text-[11px] text-gray-400 font-medium mt-0.5">{stat.label}</p>
-                  </motion.div>
+                    <stat.icon className="h-3.5 w-3.5 text-[#71717A] dark:text-[#9F9F9F] mb-2" />
+                    <p className="text-2xl font-bold font-mono tabular-nums text-[#18181B] dark:text-white">{stat.value}</p>
+                    <p className="text-[11px] font-mono uppercase tracking-wider text-[#71717A] dark:text-[#9F9F9F] mt-0.5">{stat.label}</p>
+                  </div>
                 ))}
-              </motion.div>
+              </div>
             </div>
           </div>
         </motion.section>
 
         {/* ═══════════════════════════════════
-            QUICK NAV CARDS
+            APPLICATION FUNNEL STEPPER
            ═══════════════════════════════════ */}
-        <motion.section
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15, duration: 0.35 }}
-          className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10"
-        >
-          {[
-            { label: 'Dashboard', desc: 'Full analytics', icon: BarChart3, href: '/candidate/dashboard', accent: 'group-hover:text-candidate-500', accentBg: 'bg-candidate-500/10 dark:bg-candidate-500/15 group-hover:bg-candidate-500/20' },
-            { label: 'My Applications', desc: `${totalApps} active`, icon: FileText, href: '/candidate/applications', accent: 'group-hover:text-blue-500', accentBg: 'bg-blue-500/10 dark:bg-blue-500/15 group-hover:bg-blue-500/20' },
-            { label: 'Messages', desc: unreadCount > 0 ? `${unreadCount} unread` : 'Recruiter chat', icon: MessageSquare, href: '/candidate/messages', accent: 'group-hover:text-purple-500', accentBg: 'bg-purple-500/10 dark:bg-purple-500/15 group-hover:bg-purple-500/20', badge: unreadCount },
-            { label: 'ATS Panel', desc: 'Score check', icon: Brain, href: '/candidate/resume/insights', accent: 'group-hover:text-amber-500', accentBg: 'bg-amber-500/10 dark:bg-amber-500/15 group-hover:bg-amber-500/20' },
-          ].map((item, i) => (
-            <Link key={item.href} href={item.href}>
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.2 + i * 0.04 }}
-                whileHover={{ y: -3 }}
-                className="group relative bg-white dark:bg-gray-900/70 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 hover:border-gray-300 dark:hover:border-gray-700 hover:shadow-lg hover:shadow-gray-200/50 dark:hover:shadow-black/20 transition-all duration-200 cursor-pointer h-full"
-              >
-                <div className={`w-10 h-10 rounded-xl ${item.accentBg} flex items-center justify-center transition-colors mb-3`}>
-                  <item.icon className={`h-5 w-5 text-gray-600 dark:text-gray-400 ${item.accent} transition-colors`} />
-                </div>
-                <p className="font-semibold text-gray-900 dark:text-white text-sm">{item.label}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{item.desc}</p>
-                {item.badge ? (
-                  <span className="absolute top-3 right-3 min-w-[20px] h-5 flex items-center justify-center px-1.5 rounded-full bg-red-500 text-white text-[10px] font-bold">
-                    {item.badge}
-                  </span>
-                ) : null}
-                <ArrowUpRight className="absolute top-4 right-4 h-4 w-4 text-gray-300 dark:text-gray-600 group-hover:text-gray-400 dark:group-hover:text-gray-500 transition-colors" />
-              </motion.div>
-            </Link>
-          ))}
-        </motion.section>
+        <div className="mb-8">
+          <ApplicationFunnelStepper
+            total={totalApps}
+            applied={appliedCount}
+            screening={screeningCount}
+            interview={interviewCount}
+            offers={offerCount}
+            activeStage={stageFilter}
+            onSelectStage={setStageFilter}
+          />
+        </div>
 
         {/* ═══════════════════════════════════
-            MAIN 2-COLUMN: Activity + Jobs
+            LIVE RECRUITER ACTIVITY SIGNALS
            ═══════════════════════════════════ */}
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 mb-10">
+        <div className="mb-8">
+          <RecruiterActivityTicker
+            applications={applications}
+            upcomingInterviews={upcomingInterviews}
+            unreadMessagesCount={unreadCount}
+          />
+        </div>
 
-          {/* ── Left: Activity Feed ── */}
-          <motion.section
-            initial={{ opacity: 0, x: -12 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.25, duration: 0.35 }}
-            className="lg:col-span-2"
-          >
-            <div className="bg-white dark:bg-gray-900/70 border border-gray-200 dark:border-gray-800 rounded-2xl overflow-hidden">
-              <div className="flex items-center justify-between p-5 pb-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-candidate-500/10 dark:bg-candidate-500/15 flex items-center justify-center">
-                    <Clock className="h-4 w-4 text-candidate-600 dark:text-candidate-400" />
-                  </div>
-                  <h2 className="font-bold text-gray-900 dark:text-white">Recent Activity</h2>
+        {/* ═══════════════════════════════════
+            TODAY'S CURATED MATCHES (TOP 3)
+           ═══════════════════════════════════ */}
+        <div className="mb-8">
+          <CuratedJobsShelf
+            jobs={openJobs}
+            candidateSkills={combinedSkills}
+            appliedJobIds={appliedJobIds}
+            onAppliedSuccess={() => fetchData()}
+          />
+        </div>
+
+        {/* ═══════════════════════════════════
+            PAIR 1: RECENT APPLICATIONS & DAILY INTERVIEW PRACTICE
+           ═══════════════════════════════════ */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8 items-stretch">
+          {/* Application Pipeline Activity (Filtered by Stepper) */}
+          <div className="bg-white dark:bg-[#262626] border border-[#E5E7EB] dark:border-[#363636] rounded-2xl overflow-hidden shadow-xs h-full flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between p-5 border-b border-[#E5E7EB] dark:border-[#363636]">
+                <div className="flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-[#71717A]" />
+                  <h2 className="font-semibold text-xs uppercase tracking-wider text-[#18181B] dark:text-white font-mono">
+                    Recent Applications
+                  </h2>
+                  {stageFilter && (
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#18181B] text-white dark:bg-white dark:text-[#18181B]">
+                      {stageFilter}
+                    </span>
+                  )}
                 </div>
-                <Link href="/candidate/applications" className="text-xs font-semibold text-candidate-600 dark:text-candidate-400 hover:underline flex items-center gap-1">
-                  All <ChevronRight className="h-3 w-3" />
+                <Link
+                  href="/candidate/applications"
+                  className="text-xs text-[#71717A] hover:text-[#18181B] dark:hover:text-white flex items-center gap-1 transition-colors font-medium"
+                >
+                  All Applications <ChevronRight className="h-3 w-3" />
                 </Link>
               </div>
 
-              <div className="p-5">
-                {recentApps.length > 0 ? (
-                  <div className="space-y-2.5">
-                    {recentApps.map((app, i) => {
+              <div className="p-4">
+                {displayedApps.length > 0 ? (
+                  <div className="space-y-2">
+                    {displayedApps.map((app, i) => {
                       const colors = STATUS_COLORS[app.status] || STATUS_COLORS.applied;
                       return (
-                        <motion.div
+                        <Link
                           key={app.id || i}
-                          initial={{ opacity: 0, x: -10 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: 0.3 + i * 0.05 }}
+                          href={`/candidate/applications/${app.id}`}
+                          className="group flex items-start gap-3 p-3 rounded-xl hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] transition-colors border border-transparent hover:border-[#E5E7EB] dark:hover:border-[#27272A]"
                         >
-                          <Link href={`/candidate/applications/${app.id}`} className="group flex items-start gap-3 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
-                            <div className="mt-1 flex-shrink-0">
-                              <div className={`w-2.5 h-2.5 rounded-full ${colors.dot}`} />
+                          <div className="mt-1 flex-shrink-0">
+                            <div className={`w-2 h-2 rounded-full ${colors.dot}`} />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium text-[#18181B] dark:text-white truncate">
+                              {app.job_title || app.title || 'Application'}
+                            </p>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider ${colors.badge}`}>
+                                {app.status}
+                              </span>
+                              <span className="text-[10px] text-[#71717A] dark:text-[#9F9F9F] font-mono">
+                                {formatTimeAgo(app.applied_at || app.created_at)}
+                              </span>
                             </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium text-gray-900 dark:text-white truncate group-hover:text-candidate-600 dark:group-hover:text-candidate-400 transition-colors">
-                                {app.job_title || app.title || 'Application'}
-                              </p>
-                              <div className="flex items-center gap-2 mt-1">
-                                <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize ${colors.bg} ${colors.text}`}>
-                                  {app.status}
-                                </span>
-                                <span className="text-[11px] text-gray-400">{formatTimeAgo(app.applied_at || app.created_at)}</span>
-                              </div>
-                            </div>
-                            <ChevronRight className="h-4 w-4 text-gray-300 dark:text-gray-600 flex-shrink-0 mt-1 opacity-0 group-hover:opacity-100 transition-opacity" />
-                          </Link>
-                        </motion.div>
+                          </div>
+                          <ChevronRight className="h-3.5 w-3.5 text-[#A1A1AA] flex-shrink-0 mt-1 opacity-0 group-hover:opacity-100 transition-opacity" />
+                        </Link>
                       );
                     })}
                   </div>
                 ) : (
-                  <div className="text-center py-8">
-                    <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mx-auto mb-3">
-                      <FileText className="h-5 w-5 text-gray-400" />
-                    </div>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">No activity yet</p>
-                    <p className="text-xs text-gray-400 dark:text-gray-500">Your applications will appear here</p>
+                  <div className="text-center py-10 text-[#71717A] dark:text-[#9F9F9F]">
+                    <FileText className="h-6 w-6 mx-auto mb-2 opacity-30" />
+                    <p className="text-xs font-medium">No recent applications in this stage</p>
+                    <p className="text-[11px] text-[#A1A1AA] dark:text-[#71717A] mt-0.5">
+                      Submitted applications will appear here
+                    </p>
                   </div>
                 )}
               </div>
+            </div>
 
-              {/* Upcoming interviews inline */}
-              {upcomingInterviews.length > 0 && (
-                <div className="border-t border-gray-100 dark:border-gray-800 p-5">
-                  <div className="flex items-center gap-2 mb-3">
-                    <Calendar className="h-4 w-4 text-purple-500" />
-                    <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide">Upcoming Interviews</span>
-                  </div>
-                  <div className="space-y-2">
-                    {upcomingInterviews.slice(0, 2).map((iv: CandidateDashboardStats['upcoming_interviews'][number], idx: number) => (
-                      <div key={iv.application_id || idx} className="flex items-center gap-3 p-2.5 rounded-lg bg-purple-50/70 dark:bg-purple-900/10 border border-purple-100 dark:border-purple-900/20">
-                        <div className="w-7 h-7 rounded-lg bg-purple-500/15 flex items-center justify-center flex-shrink-0">
-                          <Users className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{iv.job_title}</p>
-                          {iv.company && <p className="text-[11px] text-gray-500 dark:text-gray-400">{iv.company}</p>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+            {/* Stage filter footer indicator */}
+            <div className="p-3.5 bg-[#F8F9FD] dark:bg-[#18181B] border-t border-[#E5E7EB] dark:border-[#363636] flex items-center justify-between text-xs text-[#71717A] dark:text-[#9F9F9F]">
+              <span>Filter: <strong className="text-[#18181B] dark:text-white capitalize">{stageFilter || 'All Stages'}</strong></span>
+              {stageFilter && (
+                <button
+                  type="button"
+                  onClick={() => setStageFilter(null)}
+                  className="text-[11px] text-[#18181B] dark:text-white underline hover:no-underline font-mono"
+                >
+                  Reset filter
+                </button>
               )}
             </div>
-          </motion.section>
+          </div>
 
-          {/* ── Right: Featured Jobs ── */}
-          <motion.section
-            initial={{ opacity: 0, x: 12 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.3, duration: 0.35 }}
-            className="lg:col-span-3"
-          >
-            <div className="bg-white dark:bg-gray-900/70 border border-gray-200 dark:border-gray-800 rounded-2xl overflow-hidden">
-              <div className="flex items-center justify-between p-5 pb-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-cyan-500/10 dark:bg-cyan-500/15 flex items-center justify-center">
-                    <Briefcase className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
-                  </div>
-                  <div>
-                    <h2 className="font-bold text-gray-900 dark:text-white">Open Positions</h2>
-                    <p className="text-[11px] text-gray-500 dark:text-gray-400">{openJobs.length} jobs available</p>
-                  </div>
-                </div>
-                <Link href="/candidate/jobs" className="text-xs font-semibold text-candidate-600 dark:text-candidate-400 hover:underline flex items-center gap-1">
-                  View All <ChevronRight className="h-3 w-3" />
-                </Link>
-              </div>
-
-              <div className="p-5">
-                {featuredJobs.length > 0 ? (
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    {featuredJobs.map((job, i) => (
-                      <motion.div
-                        key={job.id}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.32 + i * 0.04 }}
-                      >
-                        <Link href={`/candidate/jobs/${job.id}`} className="group block p-4 rounded-xl border border-gray-100 dark:border-gray-800 hover:border-candidate-300/50 dark:hover:border-candidate-600/30 bg-gray-50/50 dark:bg-gray-800/30 hover:bg-candidate-50/40 dark:hover:bg-candidate-900/10 hover:shadow-sm transition-all duration-150">
-                          <div className="flex items-start gap-3">
-                            <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-gradient-to-br from-candidate-500/10 to-cyan-500/10 dark:from-candidate-500/20 dark:to-cyan-500/20 flex items-center justify-center">
-                              <Building className="h-4 w-4 text-candidate-600 dark:text-candidate-400" />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="text-sm font-medium text-gray-900 dark:text-white truncate group-hover:text-candidate-600 dark:group-hover:text-candidate-400 transition-colors">{job.title}</p>
-                              {(job.company || job.location) && (
-                                <div className="flex items-center gap-2 mt-1 text-[11px] text-gray-500 dark:text-gray-400">
-                                  {job.company && <span>{job.company}</span>}
-                                  {job.company && job.location && <span className="text-gray-300 dark:text-gray-600">·</span>}
-                                  {job.location && (
-                                    <span className="flex items-center gap-0.5">
-                                      <MapPin className="h-2.5 w-2.5" />{job.location}
-                                    </span>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex items-center justify-between mt-3">
-                            {job.job_type && (
-                              <span className="text-[10px] font-medium text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 rounded-md px-2 py-0.5 capitalize">{job.job_type.replace('-', ' ')}</span>
-                            )}
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-candidate-600 dark:text-candidate-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                              Apply <ArrowRight className="h-3 w-3" />
-                            </span>
-                          </div>
-                        </Link>
-                      </motion.div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-10">
-                    <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mx-auto mb-3">
-                      <Briefcase className="h-5 w-5 text-gray-400" />
-                    </div>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">No open positions yet</p>
-                    <p className="text-xs text-gray-400 dark:text-gray-500">New opportunities will appear here</p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </motion.section>
+          {/* Daily Interview Question of the Day */}
+          <DailyQuestionCard
+            candidateSkills={combinedSkills}
+            className="h-full flex flex-col justify-between"
+          />
         </div>
 
         {/* ═══════════════════════════════════
-            GET STARTED / NEXT STEPS
+            PAIR 2: DEADLINES, DRIVES & MARKET BENCHMARKS
            ═══════════════════════════════════ */}
-        <motion.section
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4, duration: 0.35 }}
-          className="mb-10"
-        >
-          <div className="flex items-center gap-2.5 mb-5">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-candidate-500 to-cyan-500 flex items-center justify-center">
-              <Rocket className="h-4 w-4 text-white" />
-            </div>
-            <h2 className="font-bold text-gray-900 dark:text-white text-lg">
-              {totalApps === 0 ? 'Get Started' : 'Power Up Your Search'}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8 items-stretch">
+          {/* Deadlines & Hiring Drives Calendar */}
+          <DeadlinesCalendarWidget
+            applications={applications}
+            upcomingInterviews={upcomingInterviews}
+            openJobs={openJobs}
+            className="h-full"
+          />
+
+          {/* Market Salary & In-Demand Skills Benchmark */}
+          <MarketSalaryBenchmarkCard
+            candidateSkills={combinedSkills}
+            targetRole={profile?.title || profile?.headline || 'Software Engineer'}
+            openJobs={openJobs}
+            className="h-full"
+          />
+        </div>
+
+        {/* ═══════════════════════════════════
+            CAREER TOOLKIT & QUICK ACCESS
+           ═══════════════════════════════════ */}
+        <section className="mb-8">
+          <div className="flex items-center gap-2 mb-4">
+            <Target className="h-4 w-4 text-[#71717A]" />
+            <h2 className="font-semibold text-xs uppercase tracking-wider text-[#18181B] dark:text-white font-mono">
+              Career Toolkit
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
             {[
               {
+                title: 'Resume Manager',
+                desc: 'Upload and check ATS score',
                 icon: FileText,
-                title: 'Perfect Your Resume',
-                desc: 'Upload your resume and get AI-powered ATS scores, improvement tips, and see how you compare to other candidates.',
                 href: '/candidate/resume',
-                cta: 'Upload Resume',
-                gradient: 'from-candidate-500/10 via-candidate-500/5 to-transparent dark:from-candidate-500/15 dark:via-candidate-500/5',
-                iconBg: 'bg-candidate-500/15 dark:bg-candidate-500/25',
-                iconColor: 'text-candidate-600 dark:text-candidate-400',
+                cta: 'Manage',
               },
               {
+                title: 'ATS Insights',
+                desc: 'Score breakdown and tips',
+                icon: Brain,
+                href: '/candidate/resume/insights',
+                cta: 'View Insights',
+              },
+              {
+                title: 'Messages',
+                desc: unreadCount > 0 ? `${unreadCount} unread note` : 'Recruiter channel',
+                icon: MessageSquare,
+                href: '/candidate/messages',
+                badge: unreadCount,
+                cta: 'Open Chat',
+              },
+              {
+                title: 'My Profile',
+                desc: 'Experience and public link',
                 icon: Target,
-                title: 'Complete Your Profile',
-                desc: 'A complete profile increases your visibility to recruiters. Add your skills, experience, and preferences.',
                 href: '/candidate/profile',
                 cta: 'Edit Profile',
-                gradient: 'from-purple-500/10 via-purple-500/5 to-transparent dark:from-purple-500/15 dark:via-purple-500/5',
-                iconBg: 'bg-purple-500/15 dark:bg-purple-500/25',
-                iconColor: 'text-purple-600 dark:text-purple-400',
               },
-              {
-                icon: Search,
-                title: 'Discover Opportunities',
-                desc: 'Browse curated job listings matched to your skills. Apply with a single click and track everything in real time.',
-                href: '/candidate/jobs',
-                cta: 'Browse Jobs',
-                gradient: 'from-cyan-500/10 via-cyan-500/5 to-transparent dark:from-cyan-500/15 dark:via-cyan-500/5',
-                iconBg: 'bg-cyan-500/15 dark:bg-cyan-500/25',
-                iconColor: 'text-cyan-600 dark:text-cyan-400',
-              },
-            ].map((card, i) => (
-              <motion.div
-                key={card.title}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.45 + i * 0.06 }}
-              >
-                <Link href={card.href} className="group block h-full">
-                  <div className={`relative h-full bg-gradient-to-br ${card.gradient} border border-gray-200 dark:border-gray-800 rounded-2xl p-6 hover:border-gray-300 dark:hover:border-gray-700 hover:shadow-lg hover:shadow-gray-200/40 dark:hover:shadow-black/20 transition-all duration-200`}>
-                    <div className={`w-11 h-11 rounded-xl ${card.iconBg} flex items-center justify-center mb-4`}>
-                      <card.icon className={`h-5 w-5 ${card.iconColor}`} />
+            ].map((item) => (
+              <Link key={item.title} href={item.href} className="group block h-full">
+                <div className="relative h-full bg-white dark:bg-[#262626] border border-[#E5E7EB] dark:border-[#363636] rounded-2xl p-4 sm:p-5 hover:border-zinc-400 dark:hover:border-zinc-600 transition-all shadow-xs flex flex-col justify-between">
+                  <div>
+                    <div className="w-9 h-9 rounded-xl bg-[#F4F4F5] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#363636] flex items-center justify-center text-[#18181B] dark:text-white mb-3">
+                      <item.icon className="h-4 w-4" />
                     </div>
-                    <h3 className="font-semibold text-gray-900 dark:text-white mb-2">{card.title}</h3>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed mb-5">{card.desc}</p>
-                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-candidate-600 dark:text-candidate-400 group-hover:gap-2.5 transition-all">
-                      {card.cta}
-                      <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
-                    </span>
+                    <p className="font-semibold text-[#18181B] dark:text-white text-xs sm:text-sm">
+                      {item.title}
+                    </p>
+                    <p className="text-[11px] text-[#71717A] dark:text-[#9F9F9F] mt-0.5 leading-snug">
+                      {item.desc}
+                    </p>
                   </div>
-                </Link>
-              </motion.div>
+                  {item.badge ? (
+                    <span className="absolute top-4 right-4 min-w-[18px] h-4.5 px-1 rounded-full bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] text-[10px] font-mono font-bold flex items-center justify-center">
+                      {item.badge}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#18181B] dark:text-white mt-4 group-hover:underline">
+                      {item.cta}
+                      <ArrowRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform" />
+                    </span>
+                  )}
+                </div>
+              </Link>
             ))}
           </div>
-        </motion.section>
+        </section>
 
         {/* ═══════════════════════════════════
-            PLATFORM FEATURES
+            PLATFORM CAPABILITIES
            ═══════════════════════════════════ */}
-        <motion.section
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5, duration: 0.35 }}
-        >
-          <div className="bg-white dark:bg-gray-900/70 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 sm:p-8">
-            <div className="text-center mb-8">
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Everything you need to land the job</h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">HireQ gives you the tools and insights to stand out in your job search.</p>
-            </div>
+        <section>
+          <div className="bg-white dark:bg-[#262626] border border-[#E5E7EB] dark:border-[#363636] rounded-2xl p-6 shadow-xs">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
               {[
-                { icon: Brain, label: 'AI Screening', desc: 'Smart matching with job requirements', color: 'text-candidate-500' },
-                { icon: Shield, label: 'ATS Scoring', desc: 'Check resume compatibility', color: 'text-cyan-500' },
-                { icon: TrendingUp, label: 'Score Insights', desc: 'See how you rank among candidates', color: 'text-purple-500' },
-                { icon: Zap, label: 'One-Click Apply', desc: 'Apply to jobs in seconds', color: 'text-amber-500' },
-              ].map((feat, i) => (
-                <motion.div
-                  key={feat.label}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.55 + i * 0.05 }}
-                  className="text-center"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center mx-auto mb-3">
-                    <feat.icon className={`h-5 w-5 ${feat.color}`} />
+                { icon: Brain, label: 'Semantic Matching', desc: 'Vector cosine distance against live requirements' },
+                { icon: Shield, label: 'Deterministic ATS', desc: 'Strict entity extraction without hallucinatory bias' },
+                { icon: TrendingUp, label: 'Pipeline Transparency', desc: 'Real-time recruiter event notifications' },
+                { icon: Zap, label: 'Direct Application', desc: 'One-click submission with instant status logging' },
+              ].map((feat) => (
+                <div key={feat.label} className="text-left">
+                  <div className="w-8 h-8 rounded-lg bg-[#F4F4F5] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#363636] flex items-center justify-center text-[#18181B] dark:text-white mb-2.5">
+                    <feat.icon className="h-3.5 w-3.5" />
                   </div>
-                  <p className="font-semibold text-sm text-gray-900 dark:text-white">{feat.label}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{feat.desc}</p>
-                </motion.div>
+                  <p className="font-semibold text-xs text-[#18181B] dark:text-white">{feat.label}</p>
+                  <p className="text-[11px] text-[#71717A] dark:text-[#9F9F9F] mt-0.5 leading-snug">{feat.desc}</p>
+                </div>
               ))}
             </div>
           </div>
-        </motion.section>
+        </section>
 
       </div>
     </div>

@@ -230,6 +230,12 @@ interface StoreState {
   // Candidate Portal state
   candidateApplications: CandidateApplication[];
   setCandidateApplications: (apps: CandidateApplication[]) => void;
+  primaryAtsScore: number | null;
+  setPrimaryAtsScore: (score: number | null) => void;
+  unreadMessagesCount: number;
+  setUnreadMessagesCount: (count: number) => void;
+  candidateWorkspaceVersion: number;
+  invalidateCandidateWorkspace: () => void;
 
   // Messaging state
   conversations: ChatConversation[];
@@ -289,6 +295,9 @@ export const useStore = create<StoreState>()(
       hasFetchedSessionData: false,
       resultsVersion: 0,
       candidateApplications: [],
+      primaryAtsScore: null,
+      unreadMessagesCount: 0,
+      candidateWorkspaceVersion: 0,
       conversations: [],
       currentConversationMessages: [],
 
@@ -473,7 +482,11 @@ export const useStore = create<StoreState>()(
           candidateNotes: {},
           candidateTags: {},
           activities: [],
-          hasFetchedSessionData: false
+          hasFetchedSessionData: false,
+          candidateApplications: [],
+          primaryAtsScore: null,
+          unreadMessagesCount: 0,
+          candidateWorkspaceVersion: 0,
         });
       },
 
@@ -497,6 +510,10 @@ export const useStore = create<StoreState>()(
 
       // Candidate Portal actions
       setCandidateApplications: (apps) => set({ candidateApplications: apps }),
+      setPrimaryAtsScore: (score) => set({ primaryAtsScore: score }),
+      setUnreadMessagesCount: (count) => set({ unreadMessagesCount: Math.max(0, count) }),
+      invalidateCandidateWorkspace: () =>
+        set((state) => ({ candidateWorkspaceVersion: state.candidateWorkspaceVersion + 1 })),
 
       // Messaging actions
       setConversations: (convs) => set({ conversations: convs }),
@@ -616,7 +633,8 @@ export const useStore = create<StoreState>()(
         state?.setIsHydrated(true);
       },
       partialize: (state) => ({
-        // Only persist safe, non-PII UI state
+        // Persist user identity & role so session survives page refresh
+        user: state.user,
         isAuthenticated: state.isAuthenticated,
         useRealApi: state.useRealApi,
         shortlistedIds: Array.from(state.shortlistedIds),
@@ -632,6 +650,7 @@ export const useStore = create<StoreState>()(
       merge: (persistedState: any, currentState) => ({
         ...currentState,
         ...persistedState,
+        user: persistedState?.user ?? currentState.user,
         // Convert Array back to Set when loading
         shortlistedIds: new Set(persistedState?.shortlistedIds || []),
         // Ensure arrays are initialized

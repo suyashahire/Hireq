@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Trash2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Trash2, AlertCircle, Loader2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useRealtimeUpdates, RealtimeEvent } from '@/hooks/useRealtimeUpdates';
 import * as api from '@/lib/api';
@@ -26,17 +26,43 @@ export default function CandidateMessagesPage() {
   const [activeFilter, setActiveFilter] = useState('all');
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [showTypingIndicator, setShowTypingIndicator] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
 
   const selectedConversationRef = useRef<ChatConversation | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTypingRef = useRef(false);
+  const latestConvReqRef = useRef(0);
 
-  // Keep ref in sync for WebSocket callback
+  // Keep ref in sync for WebSocket callback and clean up typing on unmount
   useEffect(() => {
     selectedConversationRef.current = selectedConversation;
   }, [selectedConversation]);
+
+  useEffect(() => {
+    return () => {
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+      }
+      if (isTypingRef.current && selectedConversationRef.current) {
+        api.sendTypingIndicator(selectedConversationRef.current.id, false).catch(() => {});
+      }
+    };
+  }, []);
+
+  // Close delete modal on Escape key
+  useEffect(() => {
+    if (!deleteConfirm) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isDeleting) {
+        setDeleteConfirm(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [deleteConfirm, isDeleting]);
 
   // Real-time message updates via WebSocket
   useRealtimeUpdates({
@@ -47,17 +73,24 @@ export default function CandidateMessagesPage() {
         const data = event.data;
         const currentConv = selectedConversationRef.current;
         if (currentConv && data.conversation_id === currentConv.id) {
-          api.getConversationMessages(currentConv.id).then(res => {
-            setCurrentConversationMessages(res.messages || []);
+          setShowTypingIndicator(false);
+          const convId = currentConv.id;
+          api.getConversationMessages(convId).then(res => {
+            if (selectedConversationRef.current?.id === convId) {
+              setCurrentConversationMessages(res.messages || []);
+            }
+          }).catch(() => {});
+          api.markMessagesAsRead(convId)
+            .then(() => api.getConversations())
+            .then(res => setConversations(res.conversations || []))
+            .catch(() => {});
+        } else {
+          api.getConversations().then(res => {
+            setConversations(res.conversations || []);
           }).catch(() => {});
         }
-        // Refresh conversation list
-        api.getConversations().then(res => {
-          setConversations(res.conversations || []);
-        }).catch(() => {});
       }
 
-      // Typing indicator events
       if (event.type === 'typing_started' || event.type === 'typing_stopped') {
         const data = event.data;
         const currentConv = selectedConversationRef.current;
@@ -66,13 +99,15 @@ export default function CandidateMessagesPage() {
         }
       }
 
-      // Read receipts — update check marks in real-time
       if (event.type === 'messages_read') {
         const data = event.data;
         const currentConv = selectedConversationRef.current;
         if (currentConv && data.conversation_id === currentConv.id) {
-          api.getConversationMessages(currentConv.id).then(res => {
-            setCurrentConversationMessages(res.messages || []);
+          const convId = currentConv.id;
+          api.getConversationMessages(convId).then(res => {
+            if (selectedConversationRef.current?.id === convId) {
+              setCurrentConversationMessages(res.messages || []);
+            }
           }).catch(() => {});
         }
       }
@@ -82,10 +117,11 @@ export default function CandidateMessagesPage() {
   const fetchConversations = useCallback(async () => {
     try {
       setIsLoading(true);
+      setActionError(null);
       const data = await api.getConversations();
       setConversations(data.conversations || []);
     } catch (err) {
-      console.error('Failed to fetch conversations:', err);
+      setActionError(err instanceof Error ? err.message : 'Failed to load conversations.');
     } finally {
       setIsLoading(false);
     }
@@ -97,14 +133,21 @@ export default function CandidateMessagesPage() {
 
   const fetchMessages = useCallback(
     async (conversationId: string) => {
+      const reqId = ++latestConvReqRef.current;
       try {
+        setActionError(null);
         const data = await api.getConversationMessages(conversationId);
+        if (reqId !== latestConvReqRef.current) return;
         setCurrentConversationMessages(data.messages || []);
         await api.markMessagesAsRead(conversationId);
+        if (reqId !== latestConvReqRef.current) return;
         const fresh = await api.getConversations();
+        if (reqId !== latestConvReqRef.current) return;
         setConversations(fresh.conversations || []);
       } catch (err) {
-        console.error('Failed to fetch messages:', err);
+        if (reqId === latestConvReqRef.current) {
+          setActionError(err instanceof Error ? err.message : 'Failed to load messages.');
+        }
       }
     },
     [setConversations, setCurrentConversationMessages]
@@ -112,6 +155,16 @@ export default function CandidateMessagesPage() {
 
   const handleSelectConversation = useCallback(
     (conversation: ChatConversation) => {
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+        typingTimeoutRef.current = null;
+      }
+      if (isTypingRef.current && selectedConversationRef.current) {
+        isTypingRef.current = false;
+        api.sendTypingIndicator(selectedConversationRef.current.id, false).catch(() => {});
+      }
+      setShowTypingIndicator(false);
+      setActionError(null);
       setSelectedConversation(conversation);
       fetchMessages(conversation.id);
     },
@@ -119,6 +172,9 @@ export default function CandidateMessagesPage() {
   );
 
   const handleDeleteConversation = async (conversationId: string) => {
+    if (isDeleting) return;
+    setIsDeleting(true);
+    setActionError(null);
     try {
       await api.deleteConversation(conversationId);
       setConversations(conversations.filter(c => c.id !== conversationId));
@@ -128,7 +184,10 @@ export default function CandidateMessagesPage() {
       }
       setDeleteConfirm(null);
     } catch (err) {
-      console.error('Failed to delete conversation:', err);
+      setActionError(err instanceof Error ? err.message : 'Failed to delete conversation.');
+      setDeleteConfirm(null);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -140,6 +199,7 @@ export default function CandidateMessagesPage() {
 
     try {
       setIsSending(true);
+      setActionError(null);
       const message = await api.sendMessage(
         receiverId,
         newMessage.trim(),
@@ -160,22 +220,24 @@ export default function CandidateMessagesPage() {
         )
       );
     } catch (err) {
-      console.error('Failed to send message:', err);
+      setActionError(err instanceof Error ? err.message : 'Failed to send message. Please try again.');
     } finally {
       setIsSending(false);
     }
   };
 
   const formatTime = useCallback((dateString: string) => {
+    if (!dateString) return '';
     const date = new Date(dateString);
+    if (Number.isNaN(date.getTime())) return '';
     const now = new Date();
-    const diff = now.getTime() - date.getTime();
+    const diff = Math.max(0, now.getTime() - date.getTime());
     const days = Math.floor(diff / (1000 * 60 * 60 * 24));
 
-    if (days === 0) {
+    if (days === 0 && date.toDateString() === now.toDateString()) {
       return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
     }
-    if (days === 1) return 'Yesterday';
+    if (days <= 1) return 'Yesterday';
     if (days < 7) return date.toLocaleDateString('en-US', { weekday: 'short' });
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   }, []);
@@ -209,18 +271,29 @@ export default function CandidateMessagesPage() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-140px)] flex flex-col">
-      <div className="fixed inset-0 bg-gray-100 dark:bg-gray-950 -z-10" />
-      <div
-        className="fixed inset-0 -z-10 pointer-events-none bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(20,184,166,0.05),transparent)] dark:bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(20,184,166,0.03),transparent)]"
-        aria-hidden
-      />
-
-      <div className="flex-1 flex min-h-0 gap-4 p-4 max-w-6xl mx-auto w-full">
+    <div className="h-[calc(100vh-140px)] min-h-[520px] flex flex-col">
+      {actionError && (
+        <div className="px-4 sm:px-6 pt-3 max-w-6xl mx-auto w-full">
+          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 text-xs text-rose-700 dark:text-rose-300">
+            <span className="flex items-center gap-2">
+              <AlertCircle className="h-3.5 w-3.5 flex-shrink-0" />
+              {actionError}
+            </span>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="text-[11px] font-mono underline hover:no-underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="flex-1 flex min-h-0 gap-4 p-4 sm:p-6 max-w-6xl mx-auto w-full">
         {/* Left: Conversations sidebar ~30% */}
         <aside
           className={`w-full flex-shrink-0 flex flex-col min-h-0 ${
-            selectedConversation ? 'hidden md:flex md:w-[30%] md:max-w-[360px]' : 'flex md:w-[30%] md:max-w-[360px]'
+            selectedConversation ? 'hidden md:flex md:w-[32%] md:max-w-[360px]' : 'flex md:w-[32%] md:max-w-[360px]'
           }`}
         >
           <ConversationList
@@ -239,13 +312,13 @@ export default function CandidateMessagesPage() {
           />
         </aside>
 
-        {/* Soft divider */}
+        {/* Soft hairline divider */}
         <div
-          className="hidden md:block w-px flex-shrink-0 bg-gray-200/80 dark:bg-gray-700/80"
+          className="hidden md:block w-px flex-shrink-0 bg-[#E5E7EB] dark:bg-[#27272A]"
           aria-hidden
         />
 
-        {/* Right: Chat panel ~70% */}
+        {/* Right: Chat panel */}
         <main className="flex-1 flex min-w-0 min-h-0">
           <AnimatePresence mode="wait">
             <ChatWindow
@@ -256,7 +329,6 @@ export default function CandidateMessagesPage() {
               newMessage={newMessage}
               onNewMessageChange={(val) => {
                 setNewMessage(val);
-                // Emit typing indicator with debounce
                 if (selectedConversation) {
                   if (!isTypingRef.current) {
                     isTypingRef.current = true;
@@ -272,7 +344,6 @@ export default function CandidateMessagesPage() {
                 }
               }}
               onSendMessage={(e) => {
-                // Stop typing indicator on send
                 if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
                 if (isTypingRef.current && selectedConversation) {
                   isTypingRef.current = false;
@@ -296,40 +367,56 @@ export default function CandidateMessagesPage() {
       <AnimatePresence>
         {deleteConfirm && (
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-conv-title"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
-            onClick={() => setDeleteConfirm(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+            onClick={() => !isDeleting && setDeleteConfirm(null)}
           >
             <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
+              initial={{ scale: 0.98, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
+              exit={{ scale: 0.98, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 max-w-sm mx-4 border border-gray-200/60 dark:border-gray-700/60"
+              className="bg-white dark:bg-[#262626] rounded-2xl shadow-2xl p-6 max-w-sm w-full border border-[#E5E7EB] dark:border-[#363636]"
             >
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
-                  <Trash2 className="h-5 w-5 text-red-600 dark:text-red-400" />
+                <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/50 dark:border-rose-800/40 flex items-center justify-center text-rose-600 dark:text-rose-400">
+                  <Trash2 className="h-5 w-5" />
                 </div>
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Delete Chat</h3>
+                <div>
+                  <h3 id="delete-conv-title" className="font-serif text-lg font-normal text-[#18181B] dark:text-[#EDEDED]">Delete Conversation</h3>
+                </div>
               </div>
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
-                This will delete the conversation only for you. The other person will still be able to see it. A new message from either side will restore the conversation.
+              <p className="text-xs text-[#71717A] dark:text-[#9F9F9F] mb-6 leading-relaxed">
+                Are you sure you want to delete this conversation? This will remove your message history with this recruiter.
               </p>
-              <div className="flex gap-3">
+              <div className="flex gap-2.5">
                 <button
+                  type="button"
+                  disabled={isDeleting}
                   onClick={() => setDeleteConfirm(null)}
-                  className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 font-medium text-sm transition-colors"
+                  className="flex-1 px-4 py-2.5 rounded-xl border border-[#E5E7EB] dark:border-[#363636] text-[#71717A] dark:text-[#9F9F9F] hover:text-[#18181B] dark:hover:text-[#FAFAFA] font-medium text-xs transition-colors disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
+                  type="button"
+                  disabled={isDeleting}
                   onClick={() => handleDeleteConversation(deleteConfirm)}
-                  className="flex-1 px-4 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white font-medium text-sm transition-colors shadow-lg shadow-red-500/25"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs transition-all shadow-sm disabled:opacity-50"
                 >
-                  Delete
+                  {isDeleting ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Deleting…
+                    </>
+                  ) : (
+                    'Delete'
+                  )}
                 </button>
               </div>
             </motion.div>

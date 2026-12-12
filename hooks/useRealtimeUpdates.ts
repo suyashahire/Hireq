@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useRef, useCallback, useState } from 'react';
+import { useStore } from '@/store/useStore';
 
 // Event types matching backend
 export type RealtimeEventType =
@@ -87,9 +88,12 @@ function getWebSocketUrl(): string {
 const WS_BASE_URL = getWebSocketUrl();
 
 export function useRealtimeUpdates(options: UseRealtimeUpdatesOptions = {}) {
+  const storeToken = useStore((state) => state.authToken);
+  const storeUser = useStore((state) => state.user);
+
   const {
-    userId = 'anonymous',
-    token,
+    userId = storeUser?.id || 'anonymous',
+    token = storeToken || undefined,
     onEvent,
     onConnectionChange,
     autoReconnect = true,
@@ -123,7 +127,10 @@ export function useRealtimeUpdates(options: UseRealtimeUpdatesOptions = {}) {
   });
 
   const connect = useCallback(() => {
-    if (!enabledRef.current || typeof window === 'undefined') return;
+    // Only attempt WebSocket connection if enabled and an authentication token is available
+    if (!enabledRef.current || typeof window === 'undefined' || !tokenRef.current) {
+      return;
+    }
 
     // Clean up existing connection
     if (wsRef.current && wsRef.current.readyState !== WebSocket.CLOSED) {
@@ -166,8 +173,8 @@ export function useRealtimeUpdates(options: UseRealtimeUpdatesOptions = {}) {
           clearInterval(pingIntervalRef.current);
         }
 
-        // Auto-reconnect (only if enabled and not manually closed)
-        if (autoReconnect && enabledRef.current && event.code !== 1000) {
+        // Auto-reconnect (only if enabled, not manually closed, and not rejected due to auth error 4001/4003)
+        if (autoReconnect && enabledRef.current && event.code !== 1000 && event.code !== 4001 && event.code !== 4003) {
           connectionAttemptsRef.current += 1;
           setConnectionAttempts(connectionAttemptsRef.current);
           const delay = Math.min(reconnectDelay * Math.pow(1.5, connectionAttemptsRef.current), 30000);
@@ -176,7 +183,10 @@ export function useRealtimeUpdates(options: UseRealtimeUpdatesOptions = {}) {
       };
 
       ws.onerror = (error) => {
-        console.error('🔴 WebSocket error:', error);
+        // Log warning rather than uncaught error when server is temporarily unreachable
+        if (process.env.NODE_ENV !== 'production') {
+          console.warn('WebSocket status:', error);
+        }
       };
 
       ws.onmessage = (event) => {

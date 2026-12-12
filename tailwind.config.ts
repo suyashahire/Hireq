@@ -60,6 +60,15 @@ const config: Config = {
           'border-light': '#e8e0d8',
           muted: '#f7f3ee',
         },
+        // Candidate Portal Warm Paper Palette (Anti-Glare Reference Palette)
+        paper: {
+          bg: '#F6F5F0',
+          surface: '#FCFBF9',
+          elevated: '#EDEAE5',
+          border: '#EBE8E1',
+          text: '#1A1915',
+          muted: '#787570',
+        },
       },
     },
   },

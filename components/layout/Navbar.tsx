@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Menu, X, Brain, LogOut, User, Settings, Shield, ChevronDown, Sparkles, Bell, FileText, Target, Briefcase, MessageSquare, Trash2, Wifi, Calendar, UserPlus, Check, XCircle } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import CalendarModal from '@/components/Calendar/CalendarModal';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import { useStore } from '@/store/useStore';
 import * as api from '@/lib/api';
@@ -214,7 +214,7 @@ export default function Navbar() {
     { name: 'Jobs', path: '/jobs' },
     { name: 'Results', path: '/results' },
     { name: 'Interviews', path: '/interview-analyzer' },
-    { name: 'Dashboard', path: '/dashboard' },
+    { name: 'Dashboard', path: '/recruiter/dashboard' },
   ];
 
   // Add role-specific items
@@ -247,71 +247,66 @@ export default function Navbar() {
     <>
       <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled
         ? 'py-2'
-        : 'py-4'
+        : 'py-3'
         }`}>
-        <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 transition-all duration-300 ${scrolled ? '' : ''
-          }`}>
-          <div className={`flex items-center justify-between px-3 lg:px-4 py-3 rounded-2xl transition-all duration-300 ${scrolled
-            ? 'bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl shadow-lg shadow-gray-200/20 dark:shadow-black/20 border border-gray-200/50 dark:border-gray-700/50'
-            : 'bg-white/60 dark:bg-gray-900/60 backdrop-blur-md border border-gray-200/30 dark:border-gray-700/30'
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className={`flex items-center justify-between px-3.5 sm:px-4 py-2.5 rounded-2xl transition-all duration-300 ${scrolled
+            ? 'bg-white/90 dark:bg-[#0C0D12]/90 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.06)] border border-[#E5E7EB] dark:border-[#27272A]'
+            : 'bg-white/75 dark:bg-[#0C0D12]/75 backdrop-blur-md border border-[#E5E7EB]/70 dark:border-[#27272A]/70'
             }`}>
             {/* Logo */}
-            <Link href="/home" className="flex items-center gap-3 group">
-              <div className="relative">
-                <div className="absolute inset-0 bg-gradient-to-br from-primary-500 to-purple-500 rounded-xl blur-lg opacity-40 group-hover:opacity-60 transition-opacity"></div>
-                <div className="relative w-10 h-10 bg-gradient-to-br from-primary-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg">
-                  <Brain className="h-6 w-6 text-white" />
-                </div>
+            <Link href="/home" className="inline-flex items-center gap-2.5 group">
+              <div className="w-8 h-8 rounded-lg bg-[#18181B] dark:bg-white flex items-center justify-center text-white dark:text-[#18181B] shadow-xs transition-transform group-hover:scale-105">
+                <Brain className="h-4 w-4" />
               </div>
-              <div className="hidden sm:block">
-                <span className="text-xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 dark:from-white dark:to-gray-400 bg-clip-text text-transparent">
-                  HireQ
-                </span>
-              </div>
+              <span className="font-bold text-[19px] text-[#18181B] dark:text-white tracking-tight">
+                hireq
+              </span>
             </Link>
 
             {/* Desktop Navigation */}
             <div className="hidden lg:flex items-center">
-              <div className="flex items-center bg-gray-100/80 dark:bg-gray-800/80 rounded-full p-1">
-                {navItems.map((item) => (
-                  <Link
-                    key={item.path}
-                    href={item.path}
-                    className={`relative px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 ${pathname === item.path
-                      ? 'text-white'
-                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-                      }`}
-                  >
-                    {pathname === item.path && (
-                      <motion.div
-                        layoutId="navbar-active"
-                        className="absolute inset-0 bg-gradient-to-r from-primary-500 to-purple-600 rounded-full shadow-lg"
-                        transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
-                      />
-                    )}
-                    <span className="relative z-10">{item.name}</span>
-                  </Link>
-                ))}
+              <div className="flex items-center gap-0.5 bg-[#EDEAE5] dark:bg-[#262626] rounded-full p-1 border border-[#EBE8E1] dark:border-[#363636]">
+                {navItems.map((item) => {
+                  const isActive = pathname === item.path || (item.path !== '/home' && pathname?.startsWith(item.path));
+                  return (
+                    <Link
+                      key={item.path}
+                      href={item.path}
+                      className={`relative px-4 py-1.5 rounded-full text-[13px] font-medium transition-colors ${isActive
+                        ? 'text-white dark:text-[#1E1E1E]'
+                        : 'text-[#787570] hover:text-[#1A1915] dark:text-[#9F9F9F] dark:hover:text-[#EDEDED]'
+                        }`}
+                    >
+                      {isActive && (
+                        <motion.div
+                          layoutId="navbar-active"
+                          className="absolute inset-0 bg-[#18181B] dark:bg-[#EDEDED] rounded-full shadow-xs"
+                          transition={{ type: "spring", bounce: 0.15, duration: 0.5 }}
+                        />
+                      )}
+                      <span className="relative z-10">{item.name}</span>
+                    </Link>
+                  );
+                })}
               </div>
             </div>
 
             {/* Right Section */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               {/* Messages - only show when authenticated & HR/admin */}
               {isAuthenticated && (user?.role === 'hr_manager' || user?.role === 'admin') && (
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   onClick={() => router.push('/messages')}
-                  className={`relative p-2 rounded-lg transition-colors ${pathname === '/messages'
-                      ? 'bg-primary-500/10 dark:bg-primary-500/20'
-                      : 'bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700'
+                  aria-label="Messages"
+                  className={`relative p-2 rounded-full border transition-all ${pathname === '/messages'
+                      ? 'bg-[#18181B] text-white dark:bg-white dark:text-[#18181B] border-transparent shadow-xs'
+                      : 'border-transparent hover:border-[#E5E7EB] dark:hover:border-[#27272A] hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-white'
                     }`}
                 >
-                  <MessageSquare className={`h-5 w-5 ${pathname === '/messages'
-                      ? 'text-primary-500'
-                      : 'text-gray-600 dark:text-gray-400'
-                    }`} />
+                  <MessageSquare className="h-4 w-4" />
                 </motion.button>
               )}
 
@@ -321,9 +316,10 @@ export default function Navbar() {
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   onClick={() => setShowCalendar(true)}
-                  className="relative p-2 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                  aria-label="Calendar"
+                  className="relative p-2 rounded-full border border-transparent hover:border-[#E5E7EB] dark:hover:border-[#27272A] hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-white transition-all"
                 >
-                  <Calendar className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                  <Calendar className="h-4 w-4" />
                 </motion.button>
               )}
 
@@ -335,37 +331,37 @@ export default function Navbar() {
                     whileTap={{ scale: 0.95 }}
                     onClick={() => setShowNotificationPanel(!showNotificationPanel)}
                     aria-label="Notifications"
-                    className="relative p-2 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                    className="relative p-2 rounded-full border border-transparent hover:border-[#E5E7EB] dark:hover:border-[#27272A] hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-white transition-all"
                   >
-                    <Bell className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                    <Bell className="h-4 w-4" />
                     {notifications.length > 0 && (
                       <motion.span
                         initial={{ scale: 0 }}
                         animate={{ scale: 1 }}
-                        className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-bold"
+                        className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-[#EF4444] text-white text-[9.5px] font-mono font-bold rounded-full flex items-center justify-center shadow-xs"
                       >
                         {notifications.length > 9 ? '9+' : notifications.length}
                       </motion.span>
                     )}
                     {/* Connection status dot */}
-                    <span className={`absolute bottom-0.5 right-0.5 w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-400' : 'bg-red-400'}`} />
+                    <span className={`absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full ${isConnected ? 'bg-emerald-500' : 'bg-red-400'}`} />
                   </motion.button>
 
                   {/* Notification Dropdown Panel */}
                   <AnimatePresence>
                     {showNotificationPanel && (
                       <motion.div
-                        initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                        initial={{ opacity: 0, y: 10, scale: 0.96 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        className="absolute right-0 top-full mt-2 w-80 max-h-[400px] bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden z-50"
+                        exit={{ opacity: 0, y: 10, scale: 0.96 }}
+                        className="absolute right-0 top-full mt-2 w-80 max-h-[420px] bg-white dark:bg-[#12131A] rounded-2xl shadow-xl border border-[#E5E7EB] dark:border-[#27272A] overflow-hidden z-50"
                       >
                         {/* Header */}
-                        <div className="p-3 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between bg-gradient-to-r from-primary-50 to-purple-50 dark:from-primary-900/20 dark:to-purple-900/20">
+                        <div className="p-3.5 border-b border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-between bg-[#F8F9FD] dark:bg-[#18181B]/50">
                           <div className="flex items-center gap-2">
-                            <Bell className="h-4 w-4 text-primary-600 dark:text-primary-400" />
-                            <h3 className="font-semibold text-sm text-gray-900 dark:text-white">Notifications</h3>
-                            <span className={`w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-400' : 'bg-red-400'}`} />
+                            <Bell className="h-3.5 w-3.5 text-[#18181B] dark:text-white" />
+                            <h3 className="font-semibold text-xs text-[#18181B] dark:text-white">Notifications</h3>
+                            <span className={`w-1.5 h-1.5 rounded-full ${isConnected ? 'bg-emerald-500' : 'bg-red-500'}`} />
                           </div>
                           <div className="flex items-center gap-2">
                             {notifications.length > 0 && (
@@ -484,92 +480,78 @@ export default function Navbar() {
               {/* User Section */}
               {isAuthenticated && user ? (
                 <div className="relative group">
-                  <button className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary-400 to-purple-500 flex items-center justify-center shadow-inner">
-                      <span className="text-sm font-bold text-white">
-                        {user.name.charAt(0).toUpperCase()}
-                      </span>
+                  <button className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-[#F4F4F5] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#27272A] hover:bg-[#E4E4E7] dark:hover:bg-[#27272A] transition-colors">
+                    <div className="w-6 h-6 rounded-full bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] flex items-center justify-center text-[11px] font-semibold">
+                      {user.name.charAt(0).toUpperCase()}
                     </div>
-                    <span className="hidden sm:block text-sm font-medium text-gray-700 dark:text-gray-300 max-w-[100px] truncate">
+                    <span className="hidden sm:block text-xs font-medium text-[#18181B] dark:text-white max-w-[100px] truncate">
                       {user.name.split(' ')[0]}
                     </span>
-                    <ChevronDown className="h-4 w-4 text-gray-400 group-hover:rotate-180 transition-transform duration-300" />
+                    <ChevronDown className="h-3.5 w-3.5 text-[#71717A] group-hover:rotate-180 transition-transform duration-200" />
                   </button>
 
                   {/* Dropdown */}
-                  <div className="absolute right-0 top-full mt-2 w-80 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 transform group-hover:translate-y-0 translate-y-2">
-                    <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+                  <div className="absolute right-0 top-full mt-2 w-72 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 transform group-hover:translate-y-0 translate-y-2 z-50">
+                    <div className="bg-white dark:bg-[#12131A] rounded-2xl shadow-xl border border-[#E5E7EB] dark:border-[#27272A] overflow-hidden">
                       {/* Profile Header */}
-                      <div className="p-4 bg-gradient-to-br from-primary-500/10 to-purple-500/10 dark:from-primary-500/5 dark:to-purple-500/5">
-                        <div className="flex items-center gap-4">
-                          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary-400 to-purple-500 flex items-center justify-center shadow-lg">
-                            <span className="text-2xl font-bold text-white">
-                              {user.name.charAt(0).toUpperCase()}
-                            </span>
+                      <div className="p-4 bg-[#F8F9FD] dark:bg-[#18181B]/50 border-b border-[#E5E7EB] dark:border-[#27272A]">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] flex items-center justify-center font-semibold text-sm shadow-xs">
+                            {user.name.charAt(0).toUpperCase()}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-gray-900 dark:text-white truncate">{user.name}</p>
-                            <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{user.email}</p>
-                            <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 text-xs font-medium">
-                              <Sparkles className="h-3 w-3" />
-                              {user.role || 'Recruiter'}
+                            <p className="font-semibold text-xs text-[#18181B] dark:text-white truncate">{user.name}</p>
+                            <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA] truncate">{user.email}</p>
+                            <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-[#EFF4FF] text-[#3559E0] text-[9.5px] font-medium font-mono">
+                              {user.role === 'admin' ? 'Administrator' : 'Recruiter'}
                             </span>
                           </div>
                         </div>
                       </div>
 
                       {/* Menu Items */}
-                      <div className="p-2">
+                      <div className="p-1.5 space-y-0.5">
                         <Link
                           href="/profile"
-                          className="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors group/item"
+                          className="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-[#27272A] dark:text-[#E4E4E7] hover:bg-[#F4F4F5] dark:hover:bg-[#1F2028] transition-colors"
                         >
-                          <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center group-hover/item:bg-primary-100 dark:group-hover/item:bg-primary-900/30 transition-colors">
-                            <User className="h-5 w-5 text-gray-500 group-hover/item:text-primary-600 dark:group-hover/item:text-primary-400" />
-                          </div>
+                          <User className="h-4 w-4 text-[#71717A]" />
                           <div>
-                            <p className="text-sm font-medium">My Profile</p>
-                            <p className="text-xs text-gray-400">View and edit your profile</p>
+                            <p className="text-xs font-medium">My Profile</p>
+                            <p className="text-[11px] text-[#A1A1AA]">Profile information & company</p>
                           </div>
                         </Link>
                         <Link
                           href="/profile?tab=security"
-                          className="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors group/item"
+                          className="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-[#27272A] dark:text-[#E4E4E7] hover:bg-[#F4F4F5] dark:hover:bg-[#1F2028] transition-colors"
                         >
-                          <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center group-hover/item:bg-green-100 dark:group-hover/item:bg-green-900/30 transition-colors">
-                            <Shield className="h-5 w-5 text-gray-500 group-hover/item:text-green-600 dark:group-hover/item:text-green-400" />
-                          </div>
+                          <Shield className="h-4 w-4 text-[#71717A]" />
                           <div>
-                            <p className="text-sm font-medium">Security</p>
-                            <p className="text-xs text-gray-400">Password & authentication</p>
+                            <p className="text-xs font-medium">Security</p>
+                            <p className="text-[11px] text-[#A1A1AA]">Password & credentials</p>
                           </div>
                         </Link>
                         <Link
                           href="/profile?tab=preferences"
-                          className="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors group/item"
+                          className="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-[#27272A] dark:text-[#E4E4E7] hover:bg-[#F4F4F5] dark:hover:bg-[#1F2028] transition-colors"
                         >
-                          <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center group-hover/item:bg-purple-100 dark:group-hover/item:bg-purple-900/30 transition-colors">
-                            <Settings className="h-5 w-5 text-gray-500 group-hover/item:text-purple-600 dark:group-hover/item:text-purple-400" />
-                          </div>
+                          <Settings className="h-4 w-4 text-[#71717A]" />
                           <div>
-                            <p className="text-sm font-medium">Preferences</p>
-                            <p className="text-xs text-gray-400">Customize your experience</p>
+                            <p className="text-xs font-medium">Preferences</p>
+                            <p className="text-[11px] text-[#A1A1AA]">Notification settings</p>
                           </div>
                         </Link>
                       </div>
 
                       {/* Logout */}
-                      <div className="p-2 border-t border-gray-100 dark:border-gray-800">
+                      <div className="p-1.5 border-t border-[#E5E7EB] dark:border-[#27272A]">
                         <button
                           onClick={handleLogout}
-                          className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                          className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-[#EF4444] hover:bg-[#FEF2F2] dark:hover:bg-[#451A1A]/30 transition-colors"
                         >
-                          <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-900/20 flex items-center justify-center">
-                            <LogOut className="h-5 w-5" />
-                          </div>
+                          <LogOut className="h-4 w-4" />
                           <div className="text-left">
-                            <p className="text-sm font-medium">Sign Out</p>
-                            <p className="text-xs text-red-400">End your session</p>
+                            <p className="text-xs font-medium">Sign Out</p>
                           </div>
                         </button>
                       </div>
@@ -582,9 +564,9 @@ export default function Navbar() {
                     <motion.button
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.98 }}
-                      className="px-5 py-2.5 bg-gradient-to-r from-primary-500 to-purple-600 text-white rounded-full text-sm font-medium shadow-lg shadow-primary-500/25 hover:shadow-xl hover:shadow-primary-500/30 transition-all duration-300"
+                      className="px-4 py-2 bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] rounded-full text-xs font-medium shadow-xs hover:bg-[#27272A] dark:hover:bg-[#F4F4F5] transition-all"
                     >
-                      Get Started
+                      Sign In
                     </motion.button>
                   </Link>
                 )
@@ -594,9 +576,9 @@ export default function Navbar() {
               <button
                 onClick={() => setIsMenuOpen(!isMenuOpen)}
                 aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
-                className="lg:hidden p-2 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                className="lg:hidden p-2 rounded-full border border-[#E5E7EB] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#18181B] text-[#18181B] dark:text-white transition-colors"
               >
-                {isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+                {isMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
               </button>
             </div>
           </div>
@@ -613,65 +595,68 @@ export default function Navbar() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsMenuOpen(false)}
-              className="fixed inset-0 bg-black/20 dark:bg-black/40 backdrop-blur-sm z-40 lg:hidden"
+              className="fixed inset-0 bg-black/20 dark:bg-black/50 backdrop-blur-sm z-40 lg:hidden"
             />
 
             {/* Mobile Menu */}
             <motion.div
-              initial={{ opacity: 0, y: -20 }}
+              initial={{ opacity: 0, y: -16 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
+              exit={{ opacity: 0, y: -16 }}
               transition={{ duration: 0.2 }}
-              className="fixed top-20 left-4 right-4 bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 z-50 lg:hidden overflow-hidden"
+              className="fixed top-20 left-4 right-4 bg-white dark:bg-[#12131A] rounded-2xl shadow-xl border border-[#E5E7EB] dark:border-[#27272A] z-50 lg:hidden overflow-hidden"
             >
-              <div className="p-4 space-y-1">
-                {navItems.map((item, index) => (
-                  <motion.div
-                    key={item.path}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: index * 0.05 }}
-                  >
-                    <Link
-                      href={item.path}
-                      onClick={() => setIsMenuOpen(false)}
-                      className={`block px-4 py-3 rounded-xl text-base font-medium transition-all ${pathname === item.path
-                        ? 'bg-gradient-to-r from-primary-500 to-purple-600 text-white shadow-lg'
-                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
-                        }`}
+              <div className="p-3 space-y-1">
+                {navItems.map((item, index) => {
+                  const isActive = pathname === item.path || (item.path !== '/home' && pathname?.startsWith(item.path));
+                  return (
+                    <motion.div
+                      key={item.path}
+                      initial={{ opacity: 0, x: -10 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: index * 0.04 }}
                     >
-                      {item.name}
-                    </Link>
-                  </motion.div>
-                ))}
+                      <Link
+                        href={item.path}
+                        onClick={() => setIsMenuOpen(false)}
+                        className={`block px-4 py-2.5 rounded-xl text-sm font-medium transition-all ${isActive
+                          ? 'bg-[#18181B] text-white dark:bg-white dark:text-[#18181B] shadow-xs'
+                          : 'text-[#71717A] dark:text-[#A1A1AA] hover:bg-[#F4F4F5] dark:hover:bg-[#1F2028]'
+                          }`}
+                      >
+                        {item.name}
+                      </Link>
+                    </motion.div>
+                  );
+                })}
               </div>
 
               {isAuthenticated && user && (
-                <div className="p-4 border-t border-gray-100 dark:border-gray-800">
+                <div className="p-3 border-t border-[#E5E7EB] dark:border-[#27272A]">
                   {(user.role === 'hr_manager' || user.role === 'admin') && (
                     <Link
                       href="/messages"
                       onClick={() => setIsMenuOpen(false)}
-                      className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors mb-1 ${pathname === '/messages'
-                          ? 'bg-primary-500/10 text-primary-600 dark:text-primary-400'
-                          : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
+                      className={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-colors mb-1 ${pathname === '/messages'
+                          ? 'bg-[#18181B] text-white dark:bg-white dark:text-[#18181B]'
+                          : 'text-[#71717A] dark:text-[#A1A1AA] hover:bg-[#F4F4F5] dark:hover:bg-[#1F2028]'
                         }`}
                     >
-                      <MessageSquare className="h-5 w-5" />
-                      <span className="font-medium">Messages</span>
+                      <MessageSquare className="h-4 w-4" />
+                      <span className="text-sm font-medium">Messages</span>
                     </Link>
                   )}
                   <Link
                     href="/profile"
                     onClick={() => setIsMenuOpen(false)}
-                    className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                    className="flex items-center gap-3 px-4 py-2.5 rounded-xl hover:bg-[#F4F4F5] dark:hover:bg-[#1F2028] transition-colors"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary-400 to-purple-500 flex items-center justify-center">
-                      <span className="text-sm font-bold text-white">{user.name.charAt(0).toUpperCase()}</span>
+                    <div className="w-8 h-8 rounded-lg bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] flex items-center justify-center font-semibold text-xs">
+                      {user.name.charAt(0).toUpperCase()}
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-gray-900 dark:text-white">{user.name}</p>
-                      <p className="text-xs text-gray-500">View Profile</p>
+                      <p className="text-xs font-medium text-[#18181B] dark:text-white">{user.name}</p>
+                      <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA]">View Profile</p>
                     </div>
                   </Link>
                   <button
@@ -679,22 +664,22 @@ export default function Navbar() {
                       handleLogout();
                       setIsMenuOpen(false);
                     }}
-                    className="w-full mt-2 flex items-center gap-3 px-4 py-3 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                    className="w-full mt-2 flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-medium text-[#EF4444] hover:bg-[#FEF2F2] dark:hover:bg-[#451A1A]/30 transition-colors"
                   >
-                    <LogOut className="h-5 w-5" />
-                    <span className="font-medium">Sign Out</span>
+                    <LogOut className="h-4 w-4" />
+                    <span>Sign Out</span>
                   </button>
                 </div>
               )}
 
               {!isAuthenticated && pathname !== '/login' && (
-                <div className="p-4 border-t border-gray-100 dark:border-gray-800">
+                <div className="p-3 border-t border-[#E5E7EB] dark:border-[#27272A]">
                   <Link
                     href="/login"
                     onClick={() => setIsMenuOpen(false)}
-                    className="block w-full py-3 text-center bg-gradient-to-r from-primary-500 to-purple-600 text-white rounded-xl font-medium shadow-lg"
+                    className="block w-full py-2.5 text-center bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] rounded-xl text-xs font-medium shadow-xs"
                   >
-                    Get Started
+                    Sign In
                   </Link>
                 </div>
               )}

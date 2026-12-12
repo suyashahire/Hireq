@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   Home,
   Briefcase,
@@ -17,15 +17,16 @@ import {
   Moon,
   Bell,
   ChevronDown,
-  Sparkles,
   LayoutDashboard,
   Calendar,
   FileBadge,
   Brain,
   Target,
   Wifi,
-  UserPlus,
   Trash2,
+  ShieldCheck,
+  Clock,
+  Sparkles,
 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -46,20 +47,22 @@ const eventIcons: Record<string, React.ReactNode> = {
   report_generated: <FileText className="h-3.5 w-3.5" />,
   job_deleted: <Trash2 className="h-3.5 w-3.5" />,
   connection_established: <Wifi className="h-3.5 w-3.5" />,
+  job_alert_match: <Sparkles className="h-3.5 w-3.5" />,
 };
 
 const eventColors: Record<string, string> = {
-  new_application: 'bg-emerald-500',
-  pipeline_status_changed: 'bg-purple-500',
-  new_message: 'bg-candidate-500',
-  job_created: 'bg-teal-500',
-  candidate_scored: 'bg-emerald-500',
-  resume_uploaded: 'bg-blue-500',
-  resume_parsed: 'bg-blue-500',
-  interview_analyzed: 'bg-amber-500',
-  report_generated: 'bg-indigo-500',
-  job_deleted: 'bg-red-500',
-  connection_established: 'bg-gray-500',
+  new_application: 'bg-emerald-600 dark:bg-emerald-500 text-white',
+  pipeline_status_changed: 'bg-[#18181B] dark:bg-white text-white dark:text-[#18181B]',
+  new_message: 'bg-zinc-800 dark:bg-zinc-200 text-white dark:text-[#18181B]',
+  job_created: 'bg-zinc-800 dark:bg-zinc-200 text-white dark:text-[#18181B]',
+  candidate_scored: 'bg-emerald-600 dark:bg-emerald-500 text-white',
+  resume_uploaded: 'bg-zinc-800 dark:bg-zinc-200 text-white dark:text-[#18181B]',
+  resume_parsed: 'bg-zinc-800 dark:bg-zinc-200 text-white dark:text-[#18181B]',
+  interview_analyzed: 'bg-amber-600 dark:bg-amber-500 text-white',
+  report_generated: 'bg-zinc-800 dark:bg-zinc-200 text-white dark:text-[#18181B]',
+  job_deleted: 'bg-rose-600 dark:bg-rose-500 text-white',
+  connection_established: 'bg-zinc-500 text-white',
+  job_alert_match: 'bg-emerald-600 dark:bg-emerald-500 text-white',
 };
 
 function formatTimestamp(date: Date): string {
@@ -87,12 +90,20 @@ const navItems = [
 export default function CandidateNavbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout } = useStore();
+  const {
+    user,
+    logout,
+    primaryAtsScore,
+    setPrimaryAtsScore,
+    unreadMessagesCount,
+    setUnreadMessagesCount,
+  } = useStore();
   const { theme, toggleTheme } = useTheme();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [showCalendar, setShowCalendar] = useState(false);
   const [showNotificationPanel, setShowNotificationPanel] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
 
   // Realtime notifications
   const [authToken, setAuthToken] = useState<string | undefined>(undefined);
@@ -104,6 +115,45 @@ export default function CandidateNavbar() {
       const token = localStorage.getItem('auth_token');
       setAuthToken(token || undefined);
     }
+  }, []);
+
+  // Load persisted unread count & live ATS score when signed in
+  useEffect(() => {
+    if (!user) return;
+    api
+      .getUnreadCount()
+      .then((res) => setUnreadMessagesCount(res?.unread_count || 0))
+      .catch(() => {});
+
+    if (primaryAtsScore === null) {
+      api
+        .getCandidateResumes()
+        .then((list) => {
+          const primary = list.find((r) => r.is_primary) || list[0];
+          return primary?.id ? api.getResumeInsights(primary.id) : null;
+        })
+        .then((ins) => {
+          if (ins && typeof ins.match_score === 'number') {
+            setPrimaryAtsScore(
+              Math.round((ins.match_score + ins.keyword_coverage + ins.formatting_health) / 3)
+            );
+          }
+        })
+        .catch(() => {});
+    }
+  }, [user, primaryAtsScore, setPrimaryAtsScore, setUnreadMessagesCount]);
+
+  // Close menus on Escape key
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowNotificationPanel(false);
+        setShowProfileMenu(false);
+        setIsMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   // Load persisted notifications from database on mount
@@ -147,9 +197,16 @@ export default function CandidateNavbar() {
     new_message: 'messages',
     job_created: 'job_updates',
     job_deleted: 'job_updates',
+    job_alert_match: 'job_updates',
   };
 
   const handleEvent = useCallback((event: RealtimeEvent) => {
+    if (event.type === 'new_message' || event.type === 'messages_read') {
+      api
+        .getUnreadCount()
+        .then((res) => setUnreadMessagesCount(res?.unread_count || 0))
+        .catch(() => {});
+    }
     if (event.type !== 'connection_established') {
       const category = eventCategoryMap[event.type];
       const prefs = user?.notification_preferences;
@@ -159,7 +216,7 @@ export default function CandidateNavbar() {
         addNotification(event);
       }
     }
-  }, [addNotification, user?.notification_preferences]);
+  }, [addNotification, user?.notification_preferences, setUnreadMessagesCount]);
 
   const { isConnected } = useRealtimeUpdates({
     onEvent: handleEvent,
@@ -197,51 +254,46 @@ export default function CandidateNavbar() {
 
   return (
     <>
-      <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'py-2' : 'py-4'
-        }`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className={`flex items-center justify-between px-4 lg:px-6 py-3 rounded-2xl transition-all duration-300 ${scrolled
-              ? 'bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl shadow-lg shadow-candidate-200/20 dark:shadow-black/20 border border-candidate-200/50 dark:border-gray-700/50'
-              : 'bg-white/60 dark:bg-gray-900/60 backdrop-blur-md border border-candidate-200/30 dark:border-gray-700/30'
-            }`}>
+      <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'py-2' : 'py-3'}`}>
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className={`flex items-center justify-between px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl transition-all duration-300 ${
+            scrolled
+              ? 'bg-[#FCFBF9]/90 dark:bg-[#1E1E1E]/90 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.06)] border border-[#EBE8E1] dark:border-[#363636]'
+              : 'bg-[#FCFBF9]/80 dark:bg-[#1E1E1E]/80 backdrop-blur-md border border-[#EBE8E1]/80 dark:border-[#363636]/70'
+          }`}>
             {/* Logo */}
-            <Link href="/candidate" className="flex items-center gap-3 group">
-              <div className="relative">
-                <div className="absolute inset-0 bg-gradient-to-br from-candidate-500 to-cyan-500 rounded-xl blur-lg opacity-40 group-hover:opacity-60 transition-opacity"></div>
-                <div className="relative w-10 h-10 bg-gradient-to-br from-candidate-500 to-cyan-600 rounded-xl flex items-center justify-center shadow-lg">
-                  <Brain className="h-6 w-6 text-white" />
-                </div>
+            <Link href="/candidate" className="inline-flex items-center gap-2 sm:gap-2.5 flex-shrink-0 group">
+              <div className="w-8 h-8 rounded-lg bg-[#18181B] dark:bg-[#EDEDED] flex items-center justify-center text-white dark:text-[#1E1E1E] shadow-xs transition-transform group-hover:scale-105">
+                <Brain className="h-4 w-4" />
               </div>
-              <div className="hidden sm:block">
-                <span className="text-xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 dark:from-white dark:to-gray-400 bg-clip-text text-transparent">
-                  HireQ
-                </span>
-                <div className="flex items-center gap-1 -mt-1">
-                  <Sparkles className="h-3 w-3 text-candidate-500" />
-                  <span className="text-xs text-candidate-600 dark:text-candidate-400">Career Portal</span>
-                </div>
-              </div>
+              <span className="font-bold text-[19px] text-[#18181B] dark:text-[#EDEDED] tracking-tight">
+                hireq
+              </span>
+              <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider bg-[#EDEAE5] dark:bg-[#2F2F31] text-[#787570] dark:text-[#9F9F9F] border border-[#EBE8E1] dark:border-[#363636]">
+                Candidate
+              </span>
             </Link>
 
             {/* Desktop Navigation */}
             <div className="hidden lg:flex items-center">
-              <div className="flex items-center bg-gray-100/80 dark:bg-gray-800/80 rounded-full p-1">
+              <div className="flex items-center bg-[#EDEAE5] dark:bg-[#262626] rounded-full p-1 border border-[#EBE8E1] dark:border-[#363636]/60">
                 {navItems.map((item) => {
                   const active = isActive(item.href);
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={`relative px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 ${active
-                          ? 'text-white'
-                          : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-                        }`}
+                      className={`relative px-4 py-1.5 rounded-full text-[13px] font-medium transition-colors ${
+                        active
+                          ? 'text-white dark:text-[#1E1E1E]'
+                          : 'text-[#787570] hover:text-[#1A1915] dark:text-[#9F9F9F] dark:hover:text-[#EDEDED]'
+                      }`}
                     >
                       {active && (
                         <motion.div
                           layoutId="candidate-navbar-active"
-                          className="absolute inset-0 bg-gradient-to-r from-candidate-500 to-cyan-500 rounded-full shadow-lg"
-                          transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                          className="absolute inset-0 bg-[#1A1915] dark:bg-[#EDEDED] rounded-full shadow-xs"
+                          transition={{ type: "spring", bounce: 0.15, duration: 0.5 }}
                         />
                       )}
                       <span className="relative z-10">{item.label}</span>
@@ -252,33 +304,38 @@ export default function CandidateNavbar() {
             </div>
 
             {/* Right Side Actions */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 sm:gap-2">
+              {user ? (
+                <>
               {/* Messages */}
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => router.push('/candidate/messages')}
-                className={`relative p-2 rounded-lg transition-colors ${
+                aria-label="Messages"
+                className={`relative p-2 rounded-full border transition-all ${
                   pathname === '/candidate/messages'
-                    ? 'bg-candidate-500/10 dark:bg-candidate-500/20'
-                    : 'bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700'
+                    ? 'bg-[#18181B] text-white dark:bg-[#EDEDED] dark:text-[#1E1E1E] border-transparent shadow-xs'
+                    : 'border-transparent hover:border-[#EBE8E1] dark:hover:border-[#363636] hover:bg-[#EDEAE5] dark:hover:bg-[#2F2F31] text-[#787570] dark:text-[#9F9F9F] hover:text-[#1A1915] dark:hover:text-[#EDEDED]'
                 }`}
               >
-                <MessageSquare className={`h-5 w-5 ${
-                  pathname === '/candidate/messages'
-                    ? 'text-candidate-500'
-                    : 'text-gray-600 dark:text-gray-400'
-                }`} />
+                <MessageSquare className="h-4 w-4" />
+                {unreadMessagesCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-emerald-600 text-white text-[10px] font-mono rounded-full flex items-center justify-center font-bold">
+                    {unreadMessagesCount > 9 ? '9+' : unreadMessagesCount}
+                  </span>
+                )}
               </motion.button>
 
-              {/* Calendar */}
+              {/* Calendar (desktop top bar; mobile menu has it too) */}
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setShowCalendar(true)}
-                className="relative p-2 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                aria-label="Calendar"
+                className="hidden sm:inline-flex relative p-2 rounded-full border border-transparent hover:border-[#EBE8E1] dark:hover:border-[#363636] hover:bg-[#EDEAE5] dark:hover:bg-[#2F2F31] text-[#787570] dark:text-[#9F9F9F] hover:text-[#1A1915] dark:hover:text-[#EDEDED] transition-all"
               >
-                <Calendar className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                <Calendar className="h-4 w-4" />
               </motion.button>
 
               {/* Notifications */}
@@ -288,36 +345,43 @@ export default function CandidateNavbar() {
                   whileTap={{ scale: 0.95 }}
                   onClick={() => setShowNotificationPanel(!showNotificationPanel)}
                   aria-label="Notifications"
-                  className="relative p-2 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                  className="relative p-2 rounded-full border border-transparent hover:border-[#EBE8E1] dark:hover:border-[#363636] hover:bg-[#EDEAE5] dark:hover:bg-[#2F2F31] text-[#787570] dark:text-[#9F9F9F] hover:text-[#1A1915] dark:hover:text-[#EDEDED] transition-all"
                 >
-                  <Bell className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                  <Bell className="h-4 w-4" />
                   {notifications.length > 0 && (
                     <motion.span
                       initial={{ scale: 0 }}
                       animate={{ scale: 1 }}
-                      className="absolute -top-1 -right-1 w-5 h-5 bg-candidate-500 text-white text-xs rounded-full flex items-center justify-center font-bold"
+                      className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-[#18181B] dark:bg-[#EDEDED] text-white dark:text-[#1E1E1E] text-[10px] font-mono rounded-full flex items-center justify-center font-bold"
                     >
                       {notifications.length > 9 ? '9+' : notifications.length}
                     </motion.span>
                   )}
-                  <span className={`absolute bottom-0.5 right-0.5 w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-400' : 'bg-red-400'}`} />
+                  <span className={`absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full ${isConnected ? 'bg-emerald-500' : 'bg-rose-500'}`} />
                 </motion.button>
 
                 {/* Notification Dropdown Panel */}
                 <AnimatePresence>
                   {showNotificationPanel && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                      className="absolute right-0 top-full mt-2 w-80 max-h-[400px] bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden z-50"
-                    >
+                    <>
+                      <div
+                        className="fixed inset-0 z-40"
+                        aria-hidden="true"
+                        onClick={() => setShowNotificationPanel(false)}
+                      />
+                      <motion.div
+                        initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                        transition={{ duration: 0.15 }}
+                        className="absolute right-0 top-full mt-2 w-80 max-h-[420px] bg-[#FCFBF9] dark:bg-[#262626] rounded-2xl shadow-xl border border-[#EBE8E1] dark:border-[#363636] overflow-hidden z-50"
+                      >
                       {/* Header */}
-                      <div className="p-3 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between bg-gradient-to-r from-candidate-50 to-cyan-50 dark:from-candidate-900/20 dark:to-cyan-900/20">
+                      <div className="px-4 py-3 border-b border-[#EBE8E1] dark:border-[#363636] flex items-center justify-between bg-[#EDEAE5] dark:bg-[#2F2F31]">
                         <div className="flex items-center gap-2">
-                          <Bell className="h-4 w-4 text-candidate-600 dark:text-candidate-400" />
-                          <h3 className="font-semibold text-sm text-gray-900 dark:text-white">Notifications</h3>
-                          <span className={`w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-400' : 'bg-red-400'}`} />
+                          <Bell className="h-3.5 w-3.5 text-[#18181B] dark:text-[#EDEDED]" />
+                          <h3 className="font-semibold text-xs text-[#18181B] dark:text-[#EDEDED]">Notifications</h3>
+                          <span className={`w-1.5 h-1.5 rounded-full ${isConnected ? 'bg-emerald-500' : 'bg-rose-500'}`} />
                         </div>
                         <div className="flex items-center gap-2">
                           {notifications.length > 0 && (
@@ -326,16 +390,16 @@ export default function CandidateNavbar() {
                                 try { await api.deleteAllNotifications(); } catch (e) { console.error('Failed to delete all notifications:', e); }
                                 clearNotifications();
                               }}
-                              className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                              className="text-[11px] text-[#787570] hover:text-[#18181B] dark:hover:text-[#EDEDED] transition-colors"
                             >
                               Clear
                             </button>
                           )}
                           <button
                             onClick={() => setShowNotificationPanel(false)}
-                            className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+                            className="p-1 rounded-lg text-[#787570] hover:text-[#18181B] dark:hover:text-[#EDEDED] hover:bg-[#EDEAE5] dark:hover:bg-[#363638] transition-colors"
                           >
-                            <X className="h-4 w-4 text-gray-500" />
+                            <X className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>
@@ -343,32 +407,48 @@ export default function CandidateNavbar() {
                       {/* Notifications List */}
                       <div className="max-h-[320px] overflow-y-auto">
                         {notifications.length === 0 ? (
-                          <div className="p-6 text-center text-gray-500 dark:text-gray-400">
-                            <Bell className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                            <p className="text-sm">No notifications</p>
-                            <p className="text-xs text-gray-400 mt-1">
-                              {isConnected ? 'Live updates enabled' : 'Connecting...'}
+                          <div className="p-8 text-center text-[#787570] dark:text-[#9F9F9F]">
+                            <Bell className="h-6 w-6 mx-auto mb-2 opacity-30" />
+                            <p className="text-xs font-medium">No new notifications</p>
+                            <p className="text-[11px] text-[#A1A1AA] dark:text-[#707073] mt-0.5">
+                              {isConnected ? 'Real-time updates active' : 'Connecting...'}
                             </p>
                           </div>
                         ) : (
-                          <div className="divide-y divide-gray-100 dark:divide-gray-800">
+                          <div className="divide-y divide-[#EBE8E1]/80 dark:divide-[#363636]/60">
                             {notifications.map((notification) => (
                               <motion.div
                                 key={notification.id}
-                                initial={{ opacity: 0, x: -10 }}
+                                initial={{ opacity: 0, x: -6 }}
                                 animate={{ opacity: 1, x: 0 }}
-                                className="p-3 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
+                                className="p-3 hover:bg-[#EDEAE5]/60 dark:hover:bg-[#2F2F31] transition-colors"
                               >
-                                <div className="flex items-start gap-3">
-                                  <div className={`p-1.5 rounded-lg ${eventColors[notification.type] || 'bg-gray-500'} text-white`}>
-                                    {eventIcons[notification.type] || <Bell className="h-3.5 w-3.5" />}
+                                <div className="flex items-start gap-2.5">
+                                  <div className={`p-1.5 rounded-md flex-shrink-0 ${eventColors[notification.type] || 'bg-zinc-700 text-white'}`}>
+                                    {eventIcons[notification.type] || <Bell className="h-3 w-3" />}
                                   </div>
-                                  <div className="flex-1 min-w-0">
-                                    <p className="text-sm text-gray-900 dark:text-white">
+                                  <div
+                                    className={`flex-1 min-w-0 ${notification.data?.job_id ? 'cursor-pointer group' : ''}`}
+                                    onClick={async () => {
+                                      if (notification.data?.job_id) {
+                                        const dbId = (notification.data?.notification_db_id as string) || notification.id;
+                                        try { await api.markNotificationRead(dbId); } catch {}
+                                        dismissNotification(notification.id);
+                                        setShowNotificationPanel(false);
+                                        router.push(`/candidate/jobs/${notification.data.job_id}`);
+                                      }
+                                    }}
+                                  >
+                                    <p className="text-xs text-[#18181B] dark:text-[#EDEDED] leading-snug group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
                                       {notification.message}
                                     </p>
-                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                                      {formatTimestamp(notification.timestamp)}
+                                    <p className="text-[10px] text-[#787570] dark:text-[#9F9F9F] mt-0.5 font-mono flex items-center gap-2">
+                                      <span>{formatTimestamp(notification.timestamp)}</span>
+                                      {Boolean(notification.data?.job_id) && (
+                                        <span className="text-emerald-600 dark:text-emerald-400 font-semibold inline-flex items-center gap-0.5">
+                                          View Role →
+                                        </span>
+                                      )}
                                     </p>
                                   </div>
                                   <button
@@ -377,9 +457,9 @@ export default function CandidateNavbar() {
                                       try { await api.deleteNotification(dbId); } catch (e) { console.error('Failed to delete notification:', e); }
                                       dismissNotification(notification.id);
                                     }}
-                                    className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
+                                    className="p-1 rounded text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED] transition-colors"
                                   >
-                                    <X className="h-3 w-3 text-gray-400" />
+                                    <X className="h-3 w-3" />
                                   </button>
                                 </div>
                               </motion.div>
@@ -387,7 +467,8 @@ export default function CandidateNavbar() {
                           </div>
                         )}
                       </div>
-                    </motion.div>
+                      </motion.div>
+                    </>
                   )}
                 </AnimatePresence>
               </div>
@@ -397,134 +478,216 @@ export default function CandidateNavbar() {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={toggleTheme}
-                className="p-2 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                aria-label="Toggle theme"
+                className="p-2 rounded-full border border-transparent hover:border-[#EBE8E1] dark:hover:border-[#363636] hover:bg-[#EDEAE5] dark:hover:bg-[#2F2F31] text-[#787570] dark:text-[#9F9F9F] hover:text-[#18181B] dark:hover:text-[#EDEDED] transition-all"
               >
                 {theme === 'dark' ? (
-                  <Sun className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                  <Sun className="h-4 w-4" />
                 ) : (
-                  <Moon className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                  <Moon className="h-4 w-4" />
                 )}
               </motion.button>
 
-              {/* Profile Dropdown */}
-              <div className="relative group">
-                <button className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-candidate-500/30 hover:bg-white/[0.08] transition-all duration-200">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-candidate-400 to-cyan-500 flex items-center justify-center ring-2 ring-candidate-500/20 shadow-sm">
-                    <span className="text-sm font-bold text-white">
-                      {user?.name?.charAt(0).toUpperCase() || 'U'}
-                    </span>
+              {/* Profile Dropdown (Click + Escape Accessible) */}
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-expanded={showProfileMenu}
+                  aria-haspopup="menu"
+                  onClick={() => {
+                    setShowNotificationPanel(false);
+                    setShowProfileMenu((prev) => !prev);
+                  }}
+                  className="flex items-center gap-1.5 sm:gap-2 pl-1 pr-1.5 sm:pr-2.5 py-1 rounded-full border border-[#EBE8E1] dark:border-[#363636] bg-[#FCFBF9]/90 dark:bg-[#262626]/70 hover:bg-[#EDEAE5] dark:hover:bg-[#2F2F31] transition-all"
+                >
+                  <div className="w-7 h-7 rounded-full bg-[#18181B] dark:bg-[#EDEDED] text-white dark:text-[#1E1E1E] flex items-center justify-center text-xs font-semibold shadow-xs">
+                    {user?.name?.charAt(0).toUpperCase() || 'C'}
                   </div>
-                  <span className="hidden sm:block text-sm font-medium text-gray-300 max-w-[100px] truncate">
-                    {user?.name?.split(' ')[0] || 'User'}
+                  <span className="hidden sm:block text-xs font-medium text-[#18181B] dark:text-[#EDEDED] max-w-[90px] truncate capitalize">
+                    {user?.name?.split(' ')[0] || 'Candidate'}
                   </span>
-                  <ChevronDown className="h-4 w-4 text-gray-500 group-hover:rotate-180 transition-transform duration-300" />
+                  <ChevronDown className={`h-3.5 w-3.5 text-[#787570] dark:text-[#9F9F9F] transition-transform duration-200 ${showProfileMenu ? 'rotate-180' : ''}`} />
                 </button>
 
                 {/* Dropdown Menu */}
-                <div className="absolute right-0 top-full mt-3 w-[320px] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 transform group-hover:translate-y-0 translate-y-2">
-                  {/* Outer glow */}
-                  <div className="absolute -inset-px rounded-2xl bg-gradient-to-b from-candidate-500/20 via-transparent to-cyan-500/10 pointer-events-none" />
-                  <div className="relative bg-gray-900/95 backdrop-blur-2xl rounded-2xl border border-white/[0.08] shadow-2xl shadow-black/40 overflow-hidden">
-                    {/* Profile Header */}
-                    <div className="relative p-5 pb-4">
-                      {/* Subtle gradient overlay */}
-                      <div className="absolute inset-0 bg-gradient-to-br from-candidate-500/[0.06] via-transparent to-cyan-500/[0.04]" />
-                      <div className="relative flex items-center gap-4">
-                        {/* Avatar with gradient ring */}
-                        <div className="relative">
-                          <div className="absolute -inset-1 rounded-2xl bg-gradient-to-br from-candidate-400 to-cyan-500 opacity-60 blur-sm" />
-                          <div className="relative w-14 h-14 rounded-2xl bg-gradient-to-br from-candidate-400 to-cyan-500 flex items-center justify-center ring-2 ring-white/10">
-                            <span className="text-2xl font-bold text-white">
-                              {user?.name?.charAt(0).toUpperCase() || 'U'}
-                            </span>
+                <AnimatePresence>
+                  {showProfileMenu && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-40"
+                        aria-hidden="true"
+                        onClick={() => setShowProfileMenu(false)}
+                      />
+                      <motion.div
+                        initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                        transition={{ duration: 0.15 }}
+                        className="absolute right-0 top-full mt-2 w-72 z-50"
+                      >
+                        <div className="bg-[#FCFBF9] dark:bg-[#262626] rounded-2xl border border-[#EBE8E1] dark:border-[#363636] shadow-2xl overflow-hidden">
+                          {/* Profile Header */}
+                          <div className="p-4 border-b border-[#EBE8E1] dark:border-[#363636] bg-[#EDEAE5] dark:bg-[#2F2F31]">
+                            <div className="flex items-start gap-3">
+                              <div className="relative w-10 h-10 rounded-xl bg-[#18181B] dark:bg-[#363638] border border-[#EBE8E1] dark:border-[#4A4A4D] text-white dark:text-[#EDEDED] flex items-center justify-center text-sm font-semibold font-mono shadow-xs flex-shrink-0">
+                                {user?.name?.charAt(0).toUpperCase() || 'C'}
+                                <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#262626]" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-semibold text-sm text-[#18181B] dark:text-[#EDEDED] truncate capitalize">
+                                  {user?.name || 'Candidate Account'}
+                                </p>
+                                <p className="text-xs text-[#787570] dark:text-[#9F9F9F] truncate mt-0.5">
+                                  {user?.email || 'Candidate'}
+                                </p>
+                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 mt-2 rounded-full text-[10px] font-mono text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/50 dark:border-emerald-800/40">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                  Candidate Workspace
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Mini ATS Health Strip */}
+                          <Link
+                            href="/candidate/resume/insights"
+                            onClick={() => setShowProfileMenu(false)}
+                            className="flex items-center justify-between px-4 py-2.5 bg-[#FCFBF9] dark:bg-[#262626] hover:bg-[#EDEAE5] dark:hover:bg-[#2F2F31] border-b border-[#EBE8E1] dark:border-[#363636] transition-colors group/strip"
+                          >
+                            <div className="flex items-center gap-2">
+                              <div className="w-5 h-5 rounded-md bg-[#EDEAE5] dark:bg-[#2F2F31] border border-[#EBE8E1] dark:border-[#363636] flex items-center justify-center text-[#18181B] dark:text-[#EDEDED]">
+                                <ShieldCheck className="h-3 w-3" />
+                              </div>
+                              <span className="text-[11px] font-medium text-[#787570] dark:text-[#9F9F9F]">
+                                ATS Resume Readiness
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                                {primaryAtsScore !== null ? `${primaryAtsScore}%` : '—'}
+                              </span>
+                              <span className="text-[10px] font-mono text-[#787570] dark:text-[#707073] group-hover/strip:translate-x-0.5 transition-transform">
+                                Studio →
+                              </span>
+                            </div>
+                          </Link>
+
+                          {/* Curated Menu Items */}
+                          <div className="p-2 space-y-0.5 bg-[#FCFBF9] dark:bg-[#262626]">
+                            <Link
+                              href="/candidate/profile"
+                              onClick={() => setShowProfileMenu(false)}
+                              className="flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-[#18181B] dark:text-[#EDEDED] hover:bg-[#EDEAE5] dark:hover:bg-[#2F2F31] transition-colors group/item"
+                            >
+                              <div className="w-6 h-6 rounded-lg bg-[#EDEAE5] dark:bg-[#2F2F31] border border-[#EBE8E1] dark:border-[#363636] flex items-center justify-center text-[#787570] dark:text-[#9F9F9F] group-hover/item:text-[#18181B] dark:group-hover/item:text-[#EDEDED] transition-colors">
+                                <User className="h-3.5 w-3.5" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-medium text-[#18181B] dark:text-[#EDEDED]">Profile & Preferences</p>
+                                <p className="text-[10px] text-[#787570] dark:text-[#9F9F9F] truncate">Target title, salary & public link</p>
+                              </div>
+                            </Link>
+
+                            <Link
+                              href="/candidate/resume/insights"
+                              onClick={() => setShowProfileMenu(false)}
+                              className="flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-[#18181B] dark:text-[#EDEDED] hover:bg-[#EDEAE5] dark:hover:bg-[#2F2F31] transition-colors group/item"
+                            >
+                              <div className="w-6 h-6 rounded-lg bg-[#EDEAE5] dark:bg-[#2F2F31] border border-[#EBE8E1] dark:border-[#363636] flex items-center justify-center text-[#787570] dark:text-[#9F9F9F] group-hover/item:text-[#18181B] dark:group-hover/item:text-[#EDEDED] transition-colors">
+                                <ShieldCheck className="h-3.5 w-3.5" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-medium text-[#18181B] dark:text-[#EDEDED]">ATS Diagnostic Studio</p>
+                                <p className="text-[10px] text-[#787570] dark:text-[#9F9F9F] truncate">Role match & STAR optimizer</p>
+                              </div>
+                            </Link>
+
+                            <Link
+                              href="/candidate/messages"
+                              onClick={() => setShowProfileMenu(false)}
+                              className="flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-[#18181B] dark:text-[#EDEDED] hover:bg-[#EDEAE5] dark:hover:bg-[#2F2F31] transition-colors group/item"
+                            >
+                              <div className="w-6 h-6 rounded-lg bg-[#EDEAE5] dark:bg-[#2F2F31] border border-[#EBE8E1] dark:border-[#363636] flex items-center justify-center text-[#787570] dark:text-[#9F9F9F] group-hover/item:text-[#18181B] dark:group-hover/item:text-[#EDEDED] transition-colors">
+                                <MessageSquare className="h-3.5 w-3.5" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-medium text-[#18181B] dark:text-[#EDEDED]">Direct Messages</p>
+                                <p className="text-[10px] text-[#787570] dark:text-[#9F9F9F] truncate">Recruiter outreach & interview chat</p>
+                              </div>
+                            </Link>
+
+                            <Link
+                              href="/candidate/applications"
+                              onClick={() => setShowProfileMenu(false)}
+                              className="flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-[#18181B] dark:text-[#EDEDED] hover:bg-[#EDEAE5] dark:hover:bg-[#2F2F31] transition-colors group/item"
+                            >
+                              <div className="w-6 h-6 rounded-lg bg-[#EDEAE5] dark:bg-[#2F2F31] border border-[#EBE8E1] dark:border-[#363636] flex items-center justify-center text-[#787570] dark:text-[#9F9F9F] group-hover/item:text-[#18181B] dark:group-hover/item:text-[#EDEDED] transition-colors">
+                                <Clock className="h-3.5 w-3.5" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-medium text-[#18181B] dark:text-[#EDEDED]">Application Timeline</p>
+                                <p className="text-[10px] text-[#787570] dark:text-[#9F9F9F] truncate">Active stages & submitted files</p>
+                              </div>
+                            </Link>
+                          </div>
+
+                          {/* Logout */}
+                          <div className="p-1.5 border-t border-[#EBE8E1] dark:border-[#363636] bg-[#EDEAE5] dark:bg-[#2F2F31]">
+                            <button
+                              onClick={() => {
+                                setShowProfileMenu(false);
+                                handleLogout();
+                              }}
+                              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs text-[#787570] dark:text-[#9F9F9F] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50/60 dark:hover:bg-rose-950/20 transition-all group/logout"
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <LogOut className="h-3.5 w-3.5 text-[#787570] dark:text-[#9F9F9F] group-hover/logout:text-rose-600 dark:group-hover/logout:text-rose-400 transition-colors" />
+                                <span className="font-medium">Sign Out</span>
+                              </div>
+                              <span className="text-[10px] font-mono opacity-0 group-hover/logout:opacity-100 transition-opacity text-rose-500">
+                                End Session
+                              </span>
+                            </button>
                           </div>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-white truncate">{user?.name || 'User'}</p>
-                          <p className="text-sm text-gray-400 truncate">{user?.email}</p>
-                          <span className="inline-flex items-center gap-1 mt-1.5 px-2.5 py-0.5 rounded-full bg-candidate-500/10 border border-candidate-500/20 text-candidate-400 text-xs font-medium">
-                            <Sparkles className="h-3 w-3" />
-                            Job Seeker
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Separator */}
-                    <div className="mx-4 h-px bg-gradient-to-r from-transparent via-white/[0.08] to-transparent" />
-
-                    {/* Menu Items */}
-                    <div className="p-2 space-y-0.5">
-                      <Link
-                        href="/candidate/profile"
-                        className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/[0.06] transition-all duration-150 group/item"
-                      >
-                        <div className="w-9 h-9 rounded-lg bg-candidate-500/10 border border-candidate-500/20 flex items-center justify-center group-hover/item:bg-candidate-500/20 group-hover/item:shadow-sm group-hover/item:shadow-candidate-500/20 transition-all">
-                          <User className="h-4 w-4 text-candidate-400" />
-                        </div>
-                        <div className="flex-1">
-                          <p className="text-sm font-medium text-gray-200 group-hover/item:text-white transition-colors">My Profile</p>
-                          <p className="text-xs text-gray-500">View and edit your profile</p>
-                        </div>
-                        <ChevronDown className="h-3.5 w-3.5 text-gray-600 -rotate-90 group-hover/item:text-gray-400 group-hover/item:translate-x-0.5 transition-all" />
-                      </Link>
-                      <Link
-                        href="/candidate/resume"
-                        className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/[0.06] transition-all duration-150 group/item"
-                      >
-                        <div className="w-9 h-9 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center group-hover/item:bg-cyan-500/20 group-hover/item:shadow-sm group-hover/item:shadow-cyan-500/20 transition-all">
-                          <FileText className="h-4 w-4 text-cyan-400" />
-                        </div>
-                        <div className="flex-1">
-                          <p className="text-sm font-medium text-gray-200 group-hover/item:text-white transition-colors">My Resume</p>
-                          <p className="text-xs text-gray-500">Manage your resume</p>
-                        </div>
-                        <ChevronDown className="h-3.5 w-3.5 text-gray-600 -rotate-90 group-hover/item:text-gray-400 group-hover/item:translate-x-0.5 transition-all" />
-                      </Link>
-                      <Link
-                        href="/candidate/applications"
-                        className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/[0.06] transition-all duration-150 group/item"
-                      >
-                        <div className="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover/item:bg-emerald-500/20 group-hover/item:shadow-sm group-hover/item:shadow-emerald-500/20 transition-all">
-                          <Briefcase className="h-4 w-4 text-emerald-400" />
-                        </div>
-                        <div className="flex-1">
-                          <p className="text-sm font-medium text-gray-200 group-hover/item:text-white transition-colors">Applications</p>
-                          <p className="text-xs text-gray-500">Track your job applications</p>
-                        </div>
-                        <ChevronDown className="h-3.5 w-3.5 text-gray-600 -rotate-90 group-hover/item:text-gray-400 group-hover/item:translate-x-0.5 transition-all" />
-                      </Link>
-                    </div>
-
-                    {/* Separator */}
-                    <div className="mx-4 h-px bg-gradient-to-r from-transparent via-white/[0.08] to-transparent" />
-
-                    {/* Logout */}
-                    <div className="p-2">
-                      <button
-                        onClick={handleLogout}
-                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-400 hover:bg-red-500/[0.08] transition-all duration-150 group/item"
-                      >
-                        <div className="w-9 h-9 rounded-lg bg-red-500/10 border border-red-500/20 flex items-center justify-center group-hover/item:bg-red-500/20 transition-all">
-                          <LogOut className="h-4 w-4" />
-                        </div>
-                        <div className="text-left flex-1">
-                          <p className="text-sm font-medium group-hover/item:text-red-300 transition-colors">Sign Out</p>
-                          <p className="text-xs text-red-500/60">End your session</p>
-                        </div>
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                      </motion.div>
+                    </>
+                  )}
+                </AnimatePresence>
               </div>
+                </>
+              ) : (
+                <>
+                  {/* Theme Toggle for guests */}
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={toggleTheme}
+                    aria-label="Toggle theme"
+                    className="p-2 rounded-full border border-transparent hover:border-[#EBE8E1] dark:hover:border-[#363636] hover:bg-[#EDEAE5] dark:hover:bg-[#2F2F31] text-[#787570] dark:text-[#9F9F9F] hover:text-[#18181B] dark:hover:text-[#EDEDED] transition-all"
+                  >
+                    {theme === 'dark' ? (
+                      <Sun className="h-4 w-4" />
+                    ) : (
+                      <Moon className="h-4 w-4" />
+                    )}
+                  </motion.button>
+                  <Link
+                    href={`/candidate/login?redirect=${encodeURIComponent(pathname || '/candidate/jobs')}`}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#18181B] text-white dark:bg-[#EDEDED] dark:text-[#1E1E1E] hover:opacity-90 transition-opacity shadow-xs"
+                  >
+                    Sign In
+                  </Link>
+                </>
+              )}
 
               {/* Mobile Menu Button */}
               <button
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                 aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
-                className="lg:hidden p-2 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                className="lg:hidden p-2 rounded-full border border-transparent hover:border-[#EBE8E1] dark:hover:border-[#363636] hover:bg-[#EDEAE5] dark:hover:bg-[#2F2F31] text-[#787570] dark:text-[#9F9F9F] transition-colors"
               >
-                {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+                {isMobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
               </button>
             </div>
           </div>
@@ -541,80 +704,96 @@ export default function CandidateNavbar() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsMobileMenuOpen(false)}
-              className="fixed inset-0 bg-black/20 dark:bg-black/40 backdrop-blur-sm z-40 lg:hidden"
+              className="fixed inset-0 bg-black/40 backdrop-blur-xs z-40 lg:hidden"
             />
 
             {/* Mobile Menu */}
             <motion.div
-              initial={{ opacity: 0, y: -20 }}
+              initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.2 }}
-              className="fixed top-20 left-4 right-4 bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 z-50 lg:hidden overflow-hidden"
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.15 }}
+              className="fixed top-20 left-4 right-4 bg-[#FCFBF9] dark:bg-[#262626] rounded-2xl shadow-xl border border-[#EBE8E1] dark:border-[#363636] z-50 lg:hidden overflow-hidden"
             >
-              <div className="p-4 space-y-1">
-                {navItems.map((item, index) => {
+              <div className="p-3 space-y-1">
+                {navItems.map((item) => {
                   const Icon = item.icon;
                   const active = isActive(item.href);
                   return (
-                    <motion.div
+                    <Link
                       key={item.href}
-                      initial={{ opacity: 0, x: -20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: index * 0.05 }}
+                      href={item.href}
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                        active
+                          ? 'bg-[#18181B] dark:bg-[#EDEDED] text-white dark:text-[#1E1E1E]'
+                          : 'text-[#787570] dark:text-[#9F9F9F] hover:bg-[#EDEAE5] dark:hover:bg-[#2F2F31]'
+                      }`}
                     >
-                      <Link
-                        href={item.href}
-                        onClick={() => setIsMobileMenuOpen(false)}
-                        className={`flex items-center gap-3 px-4 py-3 rounded-xl text-base font-medium transition-all ${active
-                            ? 'bg-gradient-to-r from-candidate-500 to-cyan-500 text-white shadow-lg'
-                            : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
-                          }`}
-                      >
-                        <Icon className="h-5 w-5" />
-                        {item.label}
-                      </Link>
-                    </motion.div>
+                      <Icon className="h-4 w-4" />
+                      {item.label}
+                    </Link>
                   );
                 })}
               </div>
 
-              <div className="p-4 border-t border-gray-100 dark:border-gray-800">
+              <div className="p-3 border-t border-[#EBE8E1] dark:border-[#363636] space-y-1">
+                {user ? (
+                  <>
                 <Link
                   href="/candidate/messages"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors mb-1 ${
-                    pathname === '/candidate/messages'
-                      ? 'bg-candidate-500/10 text-candidate-600 dark:text-candidate-400'
-                      : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
-                  }`}
+                  className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-[#787570] dark:text-[#9F9F9F] hover:bg-[#EDEAE5] dark:hover:bg-[#2F2F31] transition-colors"
                 >
-                  <MessageSquare className="h-5 w-5" />
-                  <span className="font-medium">Messages</span>
+                  <span className="flex items-center gap-3">
+                    <MessageSquare className="h-4 w-4" />
+                    <span>Messages</span>
+                  </span>
+                  {unreadMessagesCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-mono font-bold">
+                      {unreadMessagesCount > 9 ? '9+' : unreadMessagesCount}
+                    </span>
+                  )}
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCalendar(true);
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-[#787570] dark:text-[#9F9F9F] hover:bg-[#EDEAE5] dark:hover:bg-[#2F2F31] transition-colors"
+                >
+                  <Calendar className="h-4 w-4" />
+                  <span>Interview Calendar</span>
+                </button>
                 <Link
                   href="/candidate/profile"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                  className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-[#787570] dark:text-[#9F9F9F] hover:bg-[#EDEAE5] dark:hover:bg-[#2F2F31] transition-colors"
                 >
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-candidate-400 to-cyan-500 flex items-center justify-center">
-                    <span className="text-sm font-bold text-white">{user?.name?.charAt(0).toUpperCase() || 'U'}</span>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-900 dark:text-white">{user?.name || 'User'}</p>
-                    <p className="text-xs text-gray-500">View Profile</p>
-                  </div>
+                  <User className="h-4 w-4" />
+                  <span>Profile</span>
                 </Link>
                 <button
                   onClick={() => {
                     handleLogout();
                     setIsMobileMenuOpen(false);
                   }}
-                  className="w-full mt-2 flex items-center gap-3 px-4 py-3 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors"
                 >
-                  <LogOut className="h-5 w-5" />
-                  <span className="font-medium">Sign Out</span>
+                  <LogOut className="h-4 w-4" />
+                  <span>Sign Out</span>
                 </button>
+                  </>
+                ) : (
+                  <Link
+                    href={`/candidate/login?redirect=${encodeURIComponent(pathname || '/candidate/jobs')}`}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex items-center justify-center px-3.5 py-2.5 rounded-xl text-sm font-medium bg-[#18181B] text-white dark:bg-[#EDEDED] dark:text-[#1E1E1E]"
+                  >
+                    Sign In to HireQ
+                  </Link>
+                )}
               </div>
             </motion.div>
           </>

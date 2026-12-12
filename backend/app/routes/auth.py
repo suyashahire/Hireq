@@ -4,14 +4,21 @@ Authentication routes for user registration, login, and management.
 
 import logging
 import re
+import os
+import secrets
+import urllib.parse
 from fastapi import APIRouter, HTTPException, Depends, Request, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field, field_validator
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Callable
 from jose import JWTError, jwt
 from passlib.context import CryptContext
+
+import httpx
+from google.oauth2 import id_token as google_id_token
+from google.auth.transport import requests as google_requests
 
 from app.config import settings
 from app.models.user import (
@@ -583,5 +590,241 @@ async def logout(current_user: User = Depends(get_current_user)):
     
     response = JSONResponse(content={"message": "Successfully logged out"})
     _clear_auth_cookie(response)
+    return response
+
+
+# ==================== Google OAuth (Candidate Portal) ====================
+
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+GOOGLE_CERTS_URL = "https://www.googleapis.com/oauth2/v3/certs"
+
+# In-memory state store (simple; fine for single-process dev; use Redis in prod)
+_oauth_states: dict[str, datetime] = {}
+_STATE_TTL_SECONDS = 300  # 5 minutes
+
+
+def _prune_states() -> None:
+    """Remove expired state tokens to prevent unbounded memory growth."""
+    now = datetime.now(timezone.utc)
+    expired = [k for k, v in _oauth_states.items() if (now - v).total_seconds() > _STATE_TTL_SECONDS]
+    for k in expired:
+        del _oauth_states[k]
+
+
+@router.get("/google/authorize")
+async def google_authorize(request: Request):
+    """
+    Start the Google OAuth flow for the candidate portal.
+    Redirects to Google's consent screen.
+    """
+    if not settings.GOOGLE_CLIENT_ID:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google OAuth is not configured on this server."
+        )
+
+    _prune_states()
+
+    # Generate CSRF state token
+    state = secrets.token_urlsafe(32)
+    _oauth_states[state] = datetime.now(timezone.utc)
+
+    # Pass ?redirect= through state so callback knows where to send the user
+    redirect_after = request.query_params.get("redirect", "/candidate")
+    # Encode redirect into state payload: "<state>|<redirect>"
+    state_payload = f"{state}|{redirect_after}"
+
+    params = {
+        "client_id": settings.GOOGLE_CLIENT_ID,
+        "redirect_uri": settings.GOOGLE_REDIRECT_URI,
+        "response_type": "code",
+        "scope": "openid email profile",
+        "access_type": "offline",
+        "prompt": "select_account",
+        "state": state_payload,
+    }
+    auth_url = f"{GOOGLE_AUTH_URL}?{urllib.parse.urlencode(params)}"
+    return RedirectResponse(url=auth_url, status_code=302)
+
+
+@router.get("/google/callback")
+async def google_callback(request: Request):
+    """
+    Google OAuth callback — exchanges code for tokens, creates/logs in candidate,
+    sets the HireQ auth cookie, and redirects to the candidate dashboard.
+    """
+    frontend_base = settings.FRONTEND_URL  # e.g. http://localhost:3000
+
+    # --- Error from Google (user denied, etc.) ---
+    error = request.query_params.get("error")
+    if error:
+        logger.warning("auth.google_callback google_error=%s", error)
+        return RedirectResponse(
+            url=f"{frontend_base}/candidate/login?error=google_{error}",
+            status_code=302
+        )
+
+    code = request.query_params.get("code")
+    state_payload = request.query_params.get("state", "")
+
+    if not code or not state_payload:
+        return RedirectResponse(
+            url=f"{frontend_base}/candidate/login?error=missing_params",
+            status_code=302
+        )
+
+    # --- Validate CSRF state ---
+    parts = state_payload.split("|", 1)
+    state_token = parts[0]
+    redirect_after = parts[1] if len(parts) > 1 else "/candidate"
+
+    # Sanitize redirect target (must be a relative path starting with /)
+    if not redirect_after.startswith("/") or redirect_after.startswith("//"):
+        redirect_after = "/candidate"
+
+    _prune_states()
+    if state_token not in _oauth_states:
+        logger.warning("auth.google_callback invalid_state ip=%s", request.client.host if request.client else "unknown")
+        return RedirectResponse(
+            url=f"{frontend_base}/candidate/login?error=invalid_state",
+            status_code=302
+        )
+    # Consume state (one-time use)
+    del _oauth_states[state_token]
+
+    # --- Exchange code for tokens ---
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            token_resp = await client.post(
+                GOOGLE_TOKEN_URL,
+                data={
+                    "code": code,
+                    "client_id": settings.GOOGLE_CLIENT_ID,
+                    "client_secret": settings.GOOGLE_CLIENT_SECRET,
+                    "redirect_uri": settings.GOOGLE_REDIRECT_URI,
+                    "grant_type": "authorization_code",
+                },
+            )
+        if token_resp.status_code != 200:
+            logger.error("auth.google_callback token_exchange_failed status=%d body=%s",
+                         token_resp.status_code, token_resp.text[:200])
+            return RedirectResponse(
+                url=f"{frontend_base}/candidate/login?error=token_exchange_failed",
+                status_code=302
+            )
+        token_data = token_resp.json()
+    except httpx.RequestError as exc:
+        logger.error("auth.google_callback httpx_error=%s", str(exc))
+        return RedirectResponse(
+            url=f"{frontend_base}/candidate/login?error=network_error",
+            status_code=302
+        )
+
+    raw_id_token = token_data.get("id_token")
+    if not raw_id_token:
+        return RedirectResponse(
+            url=f"{frontend_base}/candidate/login?error=no_id_token",
+            status_code=302
+        )
+
+    # --- Verify id_token signature (prevents forgery) ---
+    try:
+        google_request = google_requests.Request()
+        id_info = google_id_token.verify_oauth2_token(
+            raw_id_token,
+            google_request,
+            settings.GOOGLE_CLIENT_ID,
+        )
+    except ValueError as exc:
+        logger.error("auth.google_callback id_token_invalid=%s", str(exc))
+        return RedirectResponse(
+            url=f"{frontend_base}/candidate/login?error=invalid_token",
+            status_code=302
+        )
+
+    google_sub  = id_info.get("sub")          # Unique Google user ID
+    google_email = id_info.get("email", "")
+    google_name  = id_info.get("name", "")
+    google_pic   = id_info.get("picture", "")
+    email_verified = id_info.get("email_verified", False)
+
+    if not google_sub or not google_email or not email_verified:
+        return RedirectResponse(
+            url=f"{frontend_base}/candidate/login?error=unverified_email",
+            status_code=302
+        )
+
+    # --- Find or create candidate user ---
+    # Priority: look up by google_id first (fastest, handles email changes)
+    user = await User.find_one({"google_id": google_sub})
+
+    if user is None:
+        # Try matching by email (links existing email/password account)
+        user = await User.find_one(User.email == google_email)
+
+    if user is not None:
+        # Existing user — update google_id if missing, refresh avatar
+        changed = False
+        if not getattr(user, "google_id", None):
+            user.google_id = google_sub
+            user.auth_provider = "google"
+            changed = True
+        if google_pic and getattr(user, "avatar_url", None) != google_pic:
+            user.avatar_url = google_pic
+            changed = True
+        user.last_login = datetime.now(timezone.utc)
+        await user.save()
+        logger.info("auth.google_login user_id=%s linked=%s", str(user.id), changed)
+    else:
+        # New user — auto-create as candidate (immediately approved)
+        display_name = google_name.strip() or google_email.split("@")[0]
+        user = User(
+            name=display_name,
+            email=google_email,
+            password_hash="",          # No password for OAuth accounts
+            role=UserRole.CANDIDATE,
+            is_active=True,
+            account_status=AccountStatus.APPROVED,
+            google_id=google_sub,
+            auth_provider="google",
+            avatar_url=google_pic or None,
+            last_login=datetime.now(timezone.utc),
+        )
+        await user.insert()
+        logger.info("auth.google_register user_id=%s email=%s", str(user.id), google_email[:3] + "***")
+
+    # Reject non-candidate accounts attempting Google login through candidate portal
+    if user.role not in (UserRole.CANDIDATE,):
+        return RedirectResponse(
+            url=f"{frontend_base}/candidate/login?error=not_candidate",
+            status_code=302
+        )
+
+    if not user.is_active:
+        return RedirectResponse(
+            url=f"{frontend_base}/candidate/login?error=account_disabled",
+            status_code=302
+        )
+
+    # --- Issue HireQ JWT, set cookie, redirect ---
+    access_token = create_access_token(data={
+        "sub": str(user.id),
+        "tv": getattr(user, "token_version", 0),
+    })
+
+    response = RedirectResponse(
+        url=f"{frontend_base}{redirect_after}",
+        status_code=302
+    )
+    response.set_cookie(
+        key="auth_token",
+        value=access_token,
+        httponly=True,
+        secure=settings.ENVIRONMENT == "production",
+        samesite="lax",
+        max_age=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        path="/",
+    )
     return response
 

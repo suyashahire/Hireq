@@ -3,11 +3,10 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { 
   Shield, 
   Users, 
-  BarChart3, 
   Settings, 
   LogOut,
   Menu,
@@ -33,13 +32,11 @@ export default function AdminLayout({
   const [isDarkMode, setIsDarkMode] = useState(false);
 
   useEffect(() => {
-    // Check for dark mode preference
     const isDark = document.documentElement.classList.contains('dark');
     setIsDarkMode(isDark);
   }, []);
 
   useEffect(() => {
-    // Wait for hydration before checking auth
     if (!isHydrated) return;
     
     if (!isAuthenticated) {
@@ -47,7 +44,6 @@ export default function AdminLayout({
       return;
     }
     
-    // Only admins can access admin panel
     if (user?.role !== 'admin') {
       router.push('/dashboard');
       return;
@@ -66,9 +62,8 @@ export default function AdminLayout({
 
   const navItems = [
     { href: '/admin', icon: Home, label: 'Dashboard' },
-    { href: '/admin/users', icon: Users, label: 'User Management' },
+    { href: '/admin/users', icon: Users, label: 'User Directory' },
     { href: '/admin/users?filter=pending', icon: UserCheck, label: 'Pending Approvals' },
-    { href: '/admin/settings', icon: Settings, label: 'Settings' },
   ];
 
   const isActive = (href: string) => {
@@ -78,140 +73,142 @@ export default function AdminLayout({
     return pathname.startsWith(href.split('?')[0]);
   };
 
-  // Show loading state while hydrating
   if (!isHydrated) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center">
-        <div className="w-12 h-12 border-4 border-admin-200 border-t-admin-600 rounded-full animate-spin"></div>
+      <div className="min-h-screen bg-[#F8F9FD] dark:bg-[#0C0D12] flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-[#E5E7EB] dark:border-[#27272A] border-t-[#18181B] dark:border-t-white rounded-full animate-spin" />
       </div>
     );
   }
 
-  // Don't render if not admin
   if (!isAuthenticated || user?.role !== 'admin') {
     return null;
   }
 
   return (
-    <div className="min-h-screen bg-gray-100 dark:bg-gray-950">
+    <div className="min-h-screen bg-[#F8F9FD] dark:bg-[#0C0D12]">
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div 
-          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+          className="fixed inset-0 bg-black/40 backdrop-blur-xs z-40 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar */}
-      <aside className={`fixed top-0 left-0 z-50 h-full w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 transform transition-transform duration-300 lg:translate-x-0 ${
+      <aside className={`fixed top-0 left-0 z-50 h-full w-60 bg-white dark:bg-[#12131A] border-r border-[#E5E7EB] dark:border-[#27272A] transform transition-transform duration-200 lg:translate-x-0 ${
         sidebarOpen ? 'translate-x-0' : '-translate-x-full'
       }`}>
         {/* Logo */}
-        <div className="h-16 flex items-center justify-between px-4 border-b border-gray-200 dark:border-gray-800">
-          <Link href="/admin" className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-admin-500 to-gray-700 rounded-xl flex items-center justify-center">
-              <Shield className="h-6 w-6 text-white" />
+        <div className="h-16 flex items-center justify-between px-5 border-b border-[#E5E7EB] dark:border-[#27272A]">
+          <Link href="/admin" className="flex items-center gap-2.5">
+            <div className="w-8 h-8 bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] rounded-xl flex items-center justify-center shadow-xs">
+              <Shield className="h-4 w-4" />
             </div>
-            <span className="text-xl font-bold text-gray-900 dark:text-white">Admin</span>
+            <div>
+              <span className="text-sm font-bold tracking-tight text-[#18181B] dark:text-white block">HireQ</span>
+              <span className="text-[10px] font-mono text-[#71717A] dark:text-[#A1A1AA] uppercase tracking-wider block">Admin Console</span>
+            </div>
           </Link>
           <button
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg"
+            className="lg:hidden p-1.5 hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] rounded-lg text-[#71717A]"
           >
-            <X className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Navigation */}
-        <nav className="p-4 space-y-1">
+        <nav className="p-3 space-y-1">
           {navItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
                 isActive(item.href)
-                  ? 'bg-admin-100 dark:bg-admin-900/30 text-admin-700 dark:text-admin-300'
-                  : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                  ? 'bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] shadow-xs'
+                  : 'text-[#71717A] dark:text-[#A1A1AA] hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] hover:text-[#18181B] dark:hover:text-white'
               }`}
               onClick={() => setSidebarOpen(false)}
             >
-              <item.icon className="h-5 w-5" />
-              <span className="font-medium">{item.label}</span>
+              <item.icon className="h-4 w-4" />
+              <span>{item.label}</span>
               {isActive(item.href) && (
-                <ChevronRight className="h-4 w-4 ml-auto" />
+                <ChevronRight className="h-3.5 w-3.5 ml-auto opacity-70" />
               )}
             </Link>
           ))}
         </nav>
 
-        {/* User Info */}
-        <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-200 dark:border-gray-800">
-          <div className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800 rounded-xl mb-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-admin-500 to-gray-700 rounded-full flex items-center justify-center">
-              <span className="text-white font-semibold">
-                {user?.name?.charAt(0).toUpperCase()}
-              </span>
+        {/* User Info & Sign Out */}
+        <div className="absolute bottom-0 left-0 right-0 p-3 border-t border-[#E5E7EB] dark:border-[#27272A]">
+          <div className="flex items-center gap-2.5 p-2.5 bg-[#F8F9FD] dark:bg-[#18181B] rounded-xl border border-[#E5E7EB]/60 dark:border-[#27272A] mb-2">
+            <div className="w-8 h-8 bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] rounded-lg flex items-center justify-center font-bold text-xs flex-shrink-0">
+              {user?.name?.charAt(0).toUpperCase()}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+              <p className="text-xs font-semibold text-[#18181B] dark:text-white truncate">
                 {user?.name}
               </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+              <p className="text-[10px] font-mono text-[#71717A] dark:text-[#A1A1AA] truncate">
                 Administrator
               </p>
             </div>
           </div>
           <button
             onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors"
+            className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-xl transition-colors"
           >
-            <LogOut className="h-5 w-5" />
-            <span className="font-medium">Sign Out</span>
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Sign Out</span>
           </button>
         </div>
       </aside>
 
-      {/* Main Content */}
-      <div className="lg:ml-64">
+      {/* Main Content Area */}
+      <div className="lg:ml-60">
         {/* Top Header */}
-        <header className="h-16 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between px-4 lg:px-8">
+        <header className="h-16 bg-white dark:bg-[#12131A] border-b border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-between px-5 lg:px-8">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="lg:hidden p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg"
+            className="lg:hidden p-2 hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] rounded-xl text-[#71717A]"
           >
-            <Menu className="h-6 w-6 text-gray-600 dark:text-gray-400" />
+            <Menu className="h-5 w-5" />
           </button>
 
           <div className="flex-1 lg:flex-none">
-            <h1 className="text-lg font-semibold text-gray-900 dark:text-white lg:hidden">
+            <h1 className="text-sm font-semibold text-[#18181B] dark:text-white lg:hidden">
               Admin Panel
             </h1>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <button
               onClick={toggleDarkMode}
-              className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+              className="p-2 hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] rounded-xl text-[#71717A] dark:text-[#A1A1AA] transition-colors"
+              title="Toggle theme"
             >
               {isDarkMode ? (
-                <Sun className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                <Sun className="h-4 w-4" />
               ) : (
-                <Moon className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                <Moon className="h-4 w-4" />
               )}
             </button>
-            <button className="relative p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors">
-              <Bell className="h-5 w-5 text-gray-600 dark:text-gray-400" />
-              <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-            </button>
+            <Link
+              href="/dashboard"
+              className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-[#E5E7EB] dark:border-[#27272A] text-[#18181B] dark:text-white hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] transition-colors"
+            >
+              Recruiter View
+            </Link>
           </div>
         </header>
 
         {/* Page Content */}
-        <main className="p-4 lg:p-8">
+        <main className="p-5 lg:p-8">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
+            transition={{ duration: 0.25 }}
           >
             {children}
           </motion.div>

@@ -10,8 +10,8 @@ interface SectionContainerProps {
 
 export default function SectionContainer({ children, className = '', id }: SectionContainerProps) {
     return (
-        <section id={id} className={`max-w-7xl mx-auto px-6 lg:px-12 py-20 lg:py-24 ${className}`}>
+        <div id={id} className={`max-w-7xl mx-auto px-6 lg:px-12 ${className}`}>
             {children}
-        </section>
+        </div>
     );
 }

@@ -1,178 +1,191 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Search, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Suspense, useState, useEffect, useCallback } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { motion, AnimatePresence } from 'motion/react';
+import { Search, ChevronDown, ChevronLeft, ChevronRight, X, FileText } from 'lucide-react';
 import { getCandidateApplications } from '@/lib/api';
 import { useRealtimeUpdates } from '@/hooks/useRealtimeUpdates';
 import {
   FilterTabs,
+  ApplicationsOverviewRibbon,
   ApplicationListCard,
   ApplicationsEmptyState,
   ApplicationSkeleton,
 } from '@/components/candidate/applications';
 
 const sortOptions = [
-  { value: 'newest', label: 'Newest' },
-  { value: 'oldest', label: 'Oldest' },
-  { value: 'status', label: 'Status' },
+  { value: 'newest', label: 'Newest First' },
+  { value: 'oldest', label: 'Oldest First' },
+  { value: 'active', label: 'Active Stages First' },
+  { value: 'company', label: 'Company A–Z' },
 ];
 
-export default function CandidateApplicationsPage() {
+function CandidateApplicationsContent() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const initialStatus = searchParams.get('status') || searchParams.get('tab') || '';
+
   const [applications, setApplications] = useState<any[]>([]);
-  const [filteredApplications, setFilteredApplications] = useState<any[]>([]);
+  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [isLoading, setIsLoading] = useState(true);
-  const [selectedStatus, setSelectedStatus] = useState('');
+  const [selectedStatus, setSelectedStatus] = useState(initialStatus);
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [sortBy, setSortBy] = useState('newest');
   const [sortOpen, setSortOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const PAGE_SIZE = 10;
 
-  const fetchApplications = useCallback(async (pageNum: number = page) => {
-    try {
-      setIsLoading(true);
-      const data = await getCandidateApplications(pageNum, PAGE_SIZE);
-      setApplications(data.applications || []);
-      setTotalCount(data.total || 0);
-    } catch (error) {
-      console.error('Failed to fetch applications:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchQuery), 250);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+
+  const fetchApplications = useCallback(
+    async (pageNum: number = page) => {
+      try {
+        setIsLoading(true);
+        const data = await getCandidateApplications(pageNum, PAGE_SIZE, {
+          status: selectedStatus || undefined,
+          search: debouncedSearch || undefined,
+          sort: sortBy,
+        });
+        setApplications(data.applications || []);
+        setTotalCount(data.total || 0);
+        if (data.status_counts) {
+          setStatusCounts(data.status_counts);
+        }
+      } catch (error) {
+        console.error('Failed to fetch applications:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [page, selectedStatus, debouncedSearch, sortBy]
+  );
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   useEffect(() => {
     fetchApplications(page);
-  }, [page]);
+  }, [fetchApplications, page]);
 
-  // Re-fetch applications when status changes come in via WebSocket
   useRealtimeUpdates({
     onEvent: (event) => {
-      if (event.type === 'application_status_changed') {
+      if (['application_status_changed', 'pipeline_status_changed', 'application_update', 'interview_scheduled'].includes(event.type)) {
         fetchApplications(page);
       }
     },
   });
 
-  const statusCounts = applications.reduce((acc, app) => {
-    acc[app.status] = (acc[app.status] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>);
+  const handleStatusChange = (status: string) => {
+    setSelectedStatus(status);
+    setPage(1);
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete('tab');
+    if (status) params.set('status', status);
+    else params.delete('status');
+    const qs = params.toString();
+    router.replace(qs ? `/candidate/applications?${qs}` : '/candidate/applications', { scroll: false });
+  };
 
-  useEffect(() => {
-    let filtered = [...applications];
-
-    if (selectedStatus) {
-      filtered = filtered.filter((a) => a.status === selectedStatus);
-    }
-
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(
-        (a) =>
-          (a.job_title?.toLowerCase() || '').includes(query) ||
-          (a.company?.toLowerCase() || '').includes(query)
-      );
-    }
-
-    filtered.sort((a, b) => {
-      switch (sortBy) {
-        case 'oldest':
-          return new Date(a.applied_at).getTime() - new Date(b.applied_at).getTime();
-        case 'status':
-          return a.status.localeCompare(b.status);
-        case 'newest':
-        default:
-          return new Date(b.applied_at).getTime() - new Date(a.applied_at).getTime();
-      }
-    });
-
-    setFilteredApplications(filtered);
-  }, [selectedStatus, searchQuery, sortBy, applications]);
+  const allAppsTotal = Object.values(statusCounts).reduce((a, b) => a + b, 0) || totalCount;
+  const inFlightCount = (statusCounts['applied'] || 0) + (statusCounts['screening'] || 0);
+  const interviewCount = statusCounts['interview'] || 0;
+  const offersCount = (statusCounts['offer'] || 0) + (statusCounts['hired'] || 0);
+  const filteredApplications = applications;
 
   const hasActiveFilter = !!(selectedStatus || searchQuery);
   const clearFilters = () => {
-    setSelectedStatus('');
     setSearchQuery('');
+    setDebouncedSearch('');
+    handleStatusChange('');
   };
 
   return (
-    <div className="min-h-screen">
-      {/* Background: slightly lighter for contrast */}
-      <div className="fixed inset-0 bg-gray-100 dark:bg-gray-950 -z-10" />
-      <div
-        className="fixed inset-0 -z-10 pointer-events-none bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(20,184,166,0.06),transparent)] dark:bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(20,184,166,0.04),transparent)]"
-        aria-hidden
-      />
+    <div className="min-h-screen bg-[#F6F5F0] dark:bg-[#1E1E1E] text-[#18181B] dark:text-[#EDEDED]">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-24 sm:pt-10 sm:pb-28">
 
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header */}
+        {/* ═══ HEADER ═══ */}
         <motion.header
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
+          className="mb-6"
         >
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white mb-1">
+          <h1 className="text-2xl sm:text-3xl font-normal font-editorial-serif tracking-tight text-[#18181B] dark:text-white mb-1">
             My Applications
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Track the status of your job applications
+          <p className="text-xs sm:text-sm text-[#71717A] dark:text-[#9F9F9F]">
+            Track your submitted applications, interview stages, and recruiter decisions.
           </p>
         </motion.header>
 
-        {/* Sticky filter bar with glass panel */}
+        {/* ═══ PIPELINE OVERVIEW RIBBON ═══ */}
+        <div className="mb-6">
+          <ApplicationsOverviewRibbon
+            total={allAppsTotal}
+            inFlightCount={inFlightCount}
+            interviewCount={interviewCount}
+            offersCount={offersCount}
+            activeFilter={selectedStatus}
+            onSelectFilter={handleStatusChange}
+          />
+        </div>
+
+        {/* ═══ STICKY FILTER BAR ═══ */}
         <motion.div
-          initial={{ opacity: 0, y: 8 }}
+          initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.05 }}
           className="sticky top-20 z-20 mb-6"
         >
-          <div className="rounded-xl border border-gray-200/60 dark:border-gray-700/60 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md shadow-sm p-4 space-y-4">
+          <div className="rounded-2xl border border-[#E5E7EB] dark:border-[#363636] bg-[#FCFBF9] dark:bg-[#262626] backdrop-blur-xl shadow-xs p-3.5 space-y-3">
             {/* Segmented filter tabs */}
             <div className="overflow-x-auto scrollbar-hide -mx-1 px-1">
               <FilterTabs
                 value={selectedStatus}
-                onChange={setSelectedStatus}
+                onChange={handleStatusChange}
                 counts={statusCounts}
-                totalCount={applications.length}
+                totalCount={allAppsTotal}
               />
             </div>
 
             {/* Search + Sort row */}
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex flex-col sm:flex-row gap-2.5">
               <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#A1A1AA] pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Search by company or role"
+                  placeholder="Filter by company or job title…"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-10 py-2.5 rounded-xl text-sm border border-gray-200 dark:border-gray-700 bg-gray-50/80 dark:bg-gray-800/50 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-candidate-500/20 focus:border-candidate-500 transition-all"
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setPage(1);
+                  }}
+                  className="w-full pl-9 pr-9 py-2 rounded-xl text-xs sm:text-sm border border-[#E5E7EB] dark:border-[#363636] bg-[#F8F9FD] dark:bg-[#18181B] text-[#18181B] dark:text-white placeholder-[#A1A1AA] focus:outline-none focus:ring-1 focus:ring-zinc-400 transition-all shadow-xs"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-200/60 dark:hover:bg-gray-700/60"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-white"
                     aria-label="Clear search"
                   >
-                    <X className="h-4 w-4" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
-              <div className="relative flex-shrink-0 sm:w-40">
+              <div className="relative flex-shrink-0 sm:w-44">
                 <button
                   type="button"
                   onClick={() => setSortOpen((o) => !o)}
-                  className="w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl text-sm border border-gray-200 dark:border-gray-700 bg-gray-50/80 dark:bg-gray-800/50 text-gray-700 dark:text-gray-300 hover:bg-gray-100/80 dark:hover:bg-gray-800 transition-colors"
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-mono uppercase tracking-wider border border-[#E5E7EB] dark:border-[#363636] bg-[#F8F9FD] dark:bg-[#18181B] text-[#18181B] dark:text-white hover:bg-neutral-100 dark:hover:bg-[#27272A] transition-colors shadow-xs"
                 >
                   <span>{sortOptions.find((o) => o.value === sortBy)?.label}</span>
                   <ChevronDown
-                    className={`h-4 w-4 transition-transform ${sortOpen ? 'rotate-180' : ''}`}
+                    className={`h-3.5 w-3.5 transition-transform ${sortOpen ? 'rotate-180' : ''}`}
                   />
                 </button>
                 <AnimatePresence>
@@ -188,7 +201,7 @@ export default function CandidateApplicationsPage() {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -4 }}
                         transition={{ duration: 0.15 }}
-                        className="absolute right-0 top-full mt-2 w-full min-w-[140px] rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg z-20 overflow-hidden"
+                        className="absolute right-0 top-full mt-1.5 w-full min-w-[150px] rounded-xl border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#1E1E1E] shadow-xl z-20 overflow-hidden p-1 space-y-0.5"
                       >
                         {sortOptions.map((option) => (
                           <button
@@ -198,10 +211,10 @@ export default function CandidateApplicationsPage() {
                               setSortBy(option.value);
                               setSortOpen(false);
                             }}
-                            className={`w-full px-4 py-2.5 text-sm text-left transition-colors ${
+                            className={`w-full px-3 py-1.5 text-xs text-left rounded-lg transition-colors font-mono ${
                               sortBy === option.value
-                                ? 'bg-candidate-500/10 dark:bg-candidate-500/20 text-candidate-600 dark:text-candidate-400 font-medium'
-                                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60'
+                                ? 'bg-[#18181B] text-white dark:bg-white dark:text-[#18181B]'
+                                : 'text-[#71717A] dark:text-[#9F9F9F] hover:bg-[#F4F4F5] dark:hover:bg-[#18181B]'
                             }`}
                           >
                             {option.label}
@@ -216,52 +229,49 @@ export default function CandidateApplicationsPage() {
           </div>
         </motion.div>
 
-        {/* Results count + clear */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.1 }}
-          className="flex items-center justify-between gap-4 mb-4"
-        >
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+        {/* Results count bar */}
+        <div className="flex items-center justify-between gap-4 mb-4 text-xs text-[#71717A] dark:text-[#9F9F9F]">
+          <p>
             {filteredApplications.length === applications.length
-              ? `Showing ${applications.length} of ${totalCount} application${totalCount !== 1 ? 's' : ''}${totalPages > 1 ? ` (page ${page} of ${totalPages})` : ''}`
-              : `Showing ${filteredApplications.length} of ${applications.length} applications`}
+              ? <>Showing <span className="font-mono font-semibold text-[#18181B] dark:text-white">{applications.length}</span> of <span className="font-mono">{totalCount}</span> application{totalCount !== 1 ? 's' : ''}{totalPages > 1 ? ` (page ${page} of ${totalPages})` : ''}</>
+              : <>Showing <span className="font-mono font-semibold text-[#18181B] dark:text-white">{filteredApplications.length}</span> of <span className="font-mono">{applications.length}</span> applications</>}
           </p>
           {hasActiveFilter && (
             <button
               type="button"
               onClick={clearFilters}
-              className="text-sm font-medium text-candidate-600 dark:text-candidate-400 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-candidate-500 rounded"
+              className="text-[#18181B] dark:text-white hover:underline transition-colors focus:outline-none"
             >
-              Clear filters
+              Reset filters
             </button>
           )}
-        </motion.div>
-
-        {/* Divider */}
-        <div className="h-px bg-gray-200/80 dark:bg-gray-700/80 mb-6" aria-hidden />
+        </div>
 
         {/* Content */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: 0.15 }}
+          transition={{ delay: 0.1 }}
         >
           {isLoading ? (
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               {[1, 2, 3].map((i) => (
                 <ApplicationSkeleton key={i} />
               ))}
             </div>
           ) : filteredApplications.length > 0 ? (
-            <ul className="space-y-4 list-none p-0 m-0">
+            <ul className="space-y-3.5 list-none p-0 m-0">
               {filteredApplications.map((app, index) => (
                 <li key={app.id}>
                   <ApplicationListCard
                     application={app}
                     index={index}
                     onWithdrawn={() => fetchApplications(page)}
+                    onStatusUpdated={(id, updated) =>
+                      setApplications((prev) =>
+                        prev.map((item) => (item.id === id ? { ...item, ...updated } : item))
+                      )
+                    }
                   />
                 </li>
               ))}
@@ -275,15 +285,15 @@ export default function CandidateApplicationsPage() {
 
           {/* Pagination */}
           {!isLoading && totalPages > 1 && (
-            <div className="flex items-center justify-center gap-3 mt-8">
+            <div className="flex items-center justify-center gap-2 mt-8">
               <button
                 type="button"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page <= 1}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-medium border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-mono border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#18181B] text-[#71717A] dark:text-[#9F9F9F] hover:text-[#18181B] dark:hover:text-white disabled:opacity-40 disabled:pointer-events-none transition-colors shadow-xs"
               >
-                <ChevronLeft className="h-4 w-4" />
-                Previous
+                <ChevronLeft className="h-3.5 w-3.5" />
+                Prev
               </button>
               <div className="flex items-center gap-1">
                 {Array.from({ length: totalPages }, (_, i) => i + 1)
@@ -295,16 +305,16 @@ export default function CandidateApplicationsPage() {
                   }, [])
                   .map((item, idx) =>
                     typeof item === 'string' ? (
-                      <span key={`dots-${idx}`} className="px-2 text-gray-400 text-sm">...</span>
+                      <span key={`dots-${idx}`} className="px-2 text-[#71717A] text-xs font-mono">...</span>
                     ) : (
                       <button
                         key={item}
                         type="button"
                         onClick={() => setPage(item)}
-                        className={`w-9 h-9 rounded-lg text-sm font-medium transition-colors ${
+                        className={`w-8 h-8 rounded-lg text-xs font-mono transition-colors ${
                           page === item
-                            ? 'bg-candidate-500 text-white shadow-sm shadow-candidate-500/25'
-                            : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                            ? 'bg-[#18181B] text-white dark:bg-white dark:text-[#18181B] shadow-xs'
+                            : 'text-[#71717A] dark:text-[#9F9F9F] hover:bg-[#F4F4F5] dark:hover:bg-[#18181B]'
                         }`}
                       >
                         {item}
@@ -316,15 +326,31 @@ export default function CandidateApplicationsPage() {
                 type="button"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page >= totalPages}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-medium border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-mono border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#18181B] text-[#71717A] dark:text-[#9F9F9F] hover:text-[#18181B] dark:hover:text-white disabled:opacity-40 disabled:pointer-events-none transition-colors shadow-xs"
               >
                 Next
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
           )}
         </motion.div>
       </div>
     </div>
+  );
+}
+
+export default function CandidateApplicationsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#F6F5F0] dark:bg-[#1E1E1E] max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 space-y-3.5">
+          {[1, 2, 3].map((i) => (
+            <ApplicationSkeleton key={i} />
+          ))}
+        </div>
+      }
+    >
+      <CandidateApplicationsContent />
+    </Suspense>
   );
 }

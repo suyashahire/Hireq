@@ -1,18 +1,18 @@
 """
-Transcription Service - Speech-to-Text using Local Whisper (free, no API key needed).
+Transcription Service - Local Speech-to-Text using faster-whisper (CTranslate2 INT8).
 
-Uses OpenAI's open-source Whisper model running locally on the server.
+Runs 100% locally on CPU with VAD filtering and INT8 quantization for low footprint
+and fast inference without external audio egress.
 """
 
 import os
 import logging
 import asyncio
-
-logger = logging.getLogger(__name__)
 from typing import Optional
 
 from app.config import settings
 
+logger = logging.getLogger(__name__)
 
 # Singleton instance for model caching
 _transcription_service_instance: Optional["TranscriptionService"] = None
@@ -27,33 +27,37 @@ def get_transcription_service() -> "TranscriptionService":
 
 
 class TranscriptionService:
-    """Service for transcribing audio/video files to text using local Whisper."""
+    """Service for transcribing audio/video files to text using local faster-whisper."""
     
     def __init__(self):
         self.model = None
         self._initialized = False
-        self._model_name = getattr(settings, 'WHISPER_MODEL', 'base')
+        self._model_name = getattr(settings, "WHISPER_MODEL", "distil-small.en")
     
     async def _initialize(self):
-        """Lazy initialization of Whisper model."""
+        """Lazy initialization of local faster-whisper model (CPU INT8)."""
         if not self._initialized:
             def load_model():
                 try:
-                    import whisper
-                    logger.info("Loading Whisper model: %s...", self._model_name)
-                    model = whisper.load_model(self._model_name)
-                    logger.info("Whisper model '%s' loaded successfully", self._model_name)
+                    from faster_whisper import WhisperModel
+                    logger.info("Loading faster-whisper INT8 model: %s...", self._model_name)
+                    model = WhisperModel(
+                        self._model_name,
+                        device="cpu",
+                        compute_type="int8",
+                    )
+                    logger.info("faster-whisper model '%s' loaded successfully", self._model_name)
                     return model
                 except Exception as e:
-                    logger.warning("Could not load Whisper model: %s", e)
+                    logger.warning("Could not load faster-whisper model '%s': %s", self._model_name, e)
                     return None
             
-            self.model = await asyncio.get_event_loop().run_in_executor(None, load_model)
+            self.model = await asyncio.get_running_loop().run_in_executor(None, load_model)
             self._initialized = True
     
     async def transcribe(self, file_path: str) -> str:
         """
-        Transcribe an audio/video file to text using local Whisper.
+        Transcribe an audio/video file to text using local faster-whisper.
         
         Args:
             file_path: Path to the audio/video file
@@ -70,23 +74,25 @@ class TranscriptionService:
             try:
                 return await self._transcribe_with_local_whisper(file_path)
             except Exception as e:
-                logger.error("Local Whisper transcription failed: %s", e)
+                logger.error("Local faster-whisper transcription failed: %s", e)
                 raise
         else:
-            raise RuntimeError("Whisper model not loaded. Please ensure 'openai-whisper' is installed.")
+            raise RuntimeError("Whisper model not loaded. Please ensure 'faster-whisper' is installed.")
     
     async def _transcribe_with_local_whisper(self, file_path: str) -> str:
-        """Transcribe using local Whisper model."""
+        """Transcribe using local CTranslate2 INT8 Whisper model with VAD filtering."""
         def transcribe():
-            # Transcribe the audio file
-            result = self.model.transcribe(
+            segments, _info = self.model.transcribe(
                 file_path,
-                language="en",  # Can be set to None for auto-detection
-                fp16=False  # Use FP32 for CPU compatibility
+                language="en",
+                vad_filter=True,
+                beam_size=1,
             )
-            return result["text"].strip()
+            return " ".join(
+                seg.text.strip() for seg in segments if getattr(seg, "text", None) and seg.text.strip()
+            ).strip()
         
-        return await asyncio.get_event_loop().run_in_executor(None, transcribe)
+        return await asyncio.get_running_loop().run_in_executor(None, transcribe)
     
     async def get_audio_duration(self, file_path: str) -> Optional[float]:
         """Get the duration of an audio file in seconds."""
@@ -95,22 +101,23 @@ class TranscriptionService:
                 try:
                     from mutagen import File as MutagenFile
                     audio = MutagenFile(file_path)
-                    if audio is not None:
+                    if audio is not None and getattr(audio, "info", None) is not None:
                         return audio.info.length
                 except ImportError:
                     pass
                 
-                # Fallback using whisper's audio loading
+                # Fallback using PyAV (installed with faster-whisper)
                 try:
-                    import whisper
-                    audio = whisper.load_audio(file_path)
-                    return len(audio) / 16000  # Whisper uses 16kHz sample rate
+                    import av
+                    with av.open(file_path) as container:
+                        if container.duration is not None:
+                            return float(container.duration) / 1_000_000.0
                 except Exception:
                     pass
                 
                 return None
             
-            return await asyncio.get_event_loop().run_in_executor(None, get_duration)
+            return await asyncio.get_running_loop().run_in_executor(None, get_duration)
         except Exception:
             return None
 

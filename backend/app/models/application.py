@@ -4,7 +4,7 @@ Application model for tracking candidate job applications.
 
 from beanie import Document
 from pydantic import BaseModel, Field
-from typing import Optional, List
+from typing import Dict, Optional, List
 from datetime import datetime, timezone
 from enum import Enum
 
@@ -56,6 +56,9 @@ class Application(Document):
     
     # Source tracking
     source: str = Field(default="candidate_portal")  # "candidate_portal" or "hr_upload"
+
+    # Candidate private notes (never shown to recruiters)
+    candidate_notes: Optional[str] = None
     
     # Timestamps
     applied_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -109,6 +112,14 @@ class ApplicationResponse(BaseModel):
     score_visible: bool = True
     feedback: Optional[str] = None
     feedback_at: Optional[datetime] = None
+
+    # External job tracking metadata (populated from job)
+    is_external: bool = False
+    source_platform: Optional[str] = None
+    external_apply_url: Optional[str] = None
+    location: Optional[str] = None
+    source: Optional[str] = None
+    candidate_notes: Optional[str] = None
     
     class Config:
         from_attributes = True
@@ -118,9 +129,15 @@ class ApplicationListResponse(BaseModel):
     """Schema for listing applications."""
     applications: List[ApplicationResponse]
     total: int
+    status_counts: Optional[Dict[str, int]] = None
 
 
 class ApplicationStatusUpdate(BaseModel):
     """Schema for updating application status."""
     status: ApplicationStatus
     note: Optional[str] = None
+
+
+class ApplicationNotesUpdate(BaseModel):
+    """Schema for updating private candidate application notes."""
+    notes: str = Field(default="", max_length=10000)

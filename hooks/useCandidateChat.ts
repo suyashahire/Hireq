@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useRef, useEffect } from 'react';
+import { getAuthToken } from '@/lib/api';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
 
@@ -34,20 +35,68 @@ export function useCandidateChat() {
   const [error, setError] = useState<string | null>(null);
   const [chatbotStatus, setChatbotStatus] = useState<{ available: boolean; model: string } | null>(null);
   const [backendAvailable, setBackendAvailable] = useState<boolean>(true);
+  const [hasCookieSession, setHasCookieSession] = useState<boolean>(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  // Check if backend chatbot is reachable on mount
+  // Check if backend chatbot is reachable and verify actual session via /auth/me (never assume /chat/status 200 means logged in)
   useEffect(() => {
-    fetch(`${API_BASE_URL}/chat/status`, { signal: AbortSignal.timeout(3000) })
-      .then(res => res.json())
+    const controller = new AbortController();
+    const token = getAuthToken();
+    if (token && token.startsWith('demo-sandbox-')) {
+      setChatbotStatus({ available: false, model: 'offline-demo' });
+      setBackendAvailable(false);
+      setHasCookieSession(false);
+      return () => {
+        controller.abort();
+      };
+    }
+
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    fetch(`${API_BASE_URL}/chat/status`, {
+      signal: controller.signal,
+      credentials: 'include',
+      headers,
+    })
+      .then(res => {
+        if (!res.ok) throw new Error('Chat status unavailable');
+        return res.json();
+      })
       .then(data => {
+        if (controller.signal.aborted) return;
         setChatbotStatus(data.chatbot);
         setBackendAvailable(true);
       })
-      .catch(() => {
-        setChatbotStatus({ available: false, model: 'offline' });
-        setBackendAvailable(false);
+      .catch(err => {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        if (process.env.NODE_ENV !== 'production') {
+          setChatbotStatus({ available: false, model: 'offline' });
+          setBackendAvailable(false);
+        }
       });
+
+    fetch(`${API_BASE_URL}/auth/me`, {
+      signal: controller.signal,
+      credentials: 'include',
+      headers,
+    })
+      .then(res => {
+        if (controller.signal.aborted) return;
+        setHasCookieSession(res.ok);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setHasCookieSession(false);
+        }
+      });
+
+    return () => {
+      controller.abort();
+      abortControllerRef.current?.abort();
+    };
   }, []);
 
   const sendMessage = useCallback(async (content: string) => {
@@ -75,26 +124,27 @@ export function useCandidateChat() {
     setMessages(prev => [...prev, userMessage, loadingMessage]);
     setIsLoading(true);
 
-    // Always try real backend first, fall back to mock if unavailable
-    if (backendAvailable) {
-      await sendRealMessage(content.trim(), loadingMessage.id);
+    // In production always attempt the real backend (never permanently lock into offline mock)
+    if (backendAvailable || process.env.NODE_ENV === 'production') {
+      await sendRealMessage(userMessage, loadingMessage.id);
     } else {
       await sendMockMessage(content.trim(), loadingMessage.id);
     }
-  }, [isLoading, backendAvailable, conversationId]);
+  }, [isLoading, backendAvailable, conversationId, hasCookieSession]);
 
-  const sendRealMessage = async (content: string, loadingId: string) => {
+  const sendRealMessage = async (userMessage: ChatMessage, loadingId: string) => {
+    const content = userMessage.content;
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-      
-      const endpoint = token 
+      const token = getAuthToken();
+      const hasRealToken = Boolean(token && !token.startsWith('demo-sandbox-'));
+      const endpoint = (hasRealToken || hasCookieSession)
         ? `${API_BASE_URL}/chat/message`
         : `${API_BASE_URL}/chat/message/anonymous`;
       
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
       };
-      if (token) {
+      if (hasRealToken && token) {
         headers['Authorization'] = `Bearer ${token}`;
       }
 
@@ -102,6 +152,7 @@ export function useCandidateChat() {
 
       const response = await fetch(endpoint, {
         method: 'POST',
+        credentials: 'include',
         headers,
         body: JSON.stringify({
           message: content,
@@ -126,9 +177,9 @@ export function useCandidateChat() {
         sources: data.sources || [],
       };
 
-      setMessages(prev =>
-        prev.map(msg => (msg.id === loadingId ? assistantMessage : msg))
-      );
+      setMessages(prev => data.conversation_reset === true
+        ? [userMessage, assistantMessage]
+        : prev.map(msg => (msg.id === loadingId ? assistantMessage : msg)));
 
       if (data.conversation_id && data.conversation_id !== 'anonymous') {
         setConversationId(data.conversation_id);
@@ -139,13 +190,13 @@ export function useCandidateChat() {
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') return;
       
-      console.warn('Real backend failed, falling back to mock:', err instanceof Error ? err.message : err);
-      setBackendAvailable(false);
-      // Fall back to mock response in development only; show error in production
+      console.warn('Real backend failed:', err instanceof Error ? err.message : err);
+      // Fall back to mock response in development only; keep real backend retryable in production
       if (process.env.NODE_ENV === 'production') {
         setError('AI assistant is temporarily unavailable. Please try again later.');
         setMessages(prev => prev.filter(msg => !msg.isLoading));
       } else {
+        setBackendAvailable(false);
         await sendMockMessage(content, loadingId);
       }
     } finally {
@@ -167,16 +218,14 @@ export function useCandidateChat() {
       sources: [],
     };
 
-    setMessages(prev =>
-      prev.map(msg => (msg.id === loadingId ? assistantMessage : msg))
-    );
+    setMessages(prev => {
+      if (prev.filter(m => m.role === 'user').length <= 1) {
+        const words = content.split(' ').slice(0, 4).join(' ');
+        setTitle(words + (content.split(' ').length > 4 ? '...' : ''));
+      }
+      return prev.map(msg => (msg.id === loadingId ? assistantMessage : msg));
+    });
     setIsLoading(false);
-
-    // Generate title from first message
-    if (messages.length === 0) {
-      const words = content.split(' ').slice(0, 4).join(' ');
-      setTitle(words + (content.split(' ').length > 4 ? '...' : ''));
-    }
   };
 
   const clearChat = useCallback(() => {
@@ -213,8 +262,12 @@ export function useCandidateChat() {
 function generateCandidateMockResponse(query: string): string {
   const q = query.toLowerCase();
 
-  // Check for personal data questions FIRST (before generic tips)
-  if (q.match(/\b(my|mine)\b/) && q.match(/\b(skill|skills|resume|application|applications|status|profile|experience)\b/)) {
+  // Check for explicit personal status / stored record lookups before general coaching guides
+  if (
+    q.match(/\b(show|check|what is|what's|list|view|get)\b/) &&
+    q.match(/\b(my|mine)\b/) &&
+    q.match(/\b(skill|skills|resume|application|applications|status|profile|experience)\b/)
+  ) {
     return (
       "🔒 **Personal Data Unavailable**\n\n" +
       "I'd love to tell you about your specific resume data, but I'm currently in **offline mode** and can't access your personal information.\n\n" +

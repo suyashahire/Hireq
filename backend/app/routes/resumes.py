@@ -92,9 +92,14 @@ async def upload_resume(
     raw_text = None
     is_parsed = False
     parse_error = None
+    layout_metadata = {}
+    low_resume_confidence = False
+    confidence_warnings = []
 
     try:
-        parsed_data, raw_text = await resume_parser.parse_resume(file_path)
+        parsed_data, raw_text, layout_metadata, low_resume_confidence, confidence_warnings = (
+            await resume_parser.parse_resume_with_metadata(file_path)
+        )
         is_parsed = True
     except Exception as e:
         parse_error = str(e)
@@ -119,6 +124,9 @@ async def upload_resume(
         existing_resume.raw_text = raw_text
         existing_resume.is_parsed = is_parsed
         existing_resume.parse_error = parse_error
+        existing_resume.low_resume_confidence = low_resume_confidence
+        existing_resume.confidence_warnings = confidence_warnings
+        existing_resume.layout_metadata = layout_metadata
         existing_resume.updated_at = datetime.now(timezone.utc)
         await existing_resume.save()
         resume = existing_resume
@@ -133,6 +141,9 @@ async def upload_resume(
             raw_text=raw_text,
             is_parsed=is_parsed,
             parse_error=parse_error,
+            low_resume_confidence=low_resume_confidence,
+            confidence_warnings=confidence_warnings,
+            layout_metadata=layout_metadata,
         )
         await resume.insert()
 

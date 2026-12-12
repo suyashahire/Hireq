@@ -47,6 +47,9 @@ function shouldRedirectToLoginOn401(endpoint: string): boolean {
   if (endpoint.includes('/auth/login') || endpoint.includes('/auth/register')) {
     return false;
   }
+  if (isBrowser && (window.location.pathname === '/candidate/login' || window.location.pathname === '/login')) {
+    return false;
+  }
   return true;
 }
 
@@ -61,24 +64,23 @@ export function getAuthToken(): string | null {
 }
 
 /**
- * Make an authenticated API request
+ * Execute an authenticated fetch with cookie + optional Bearer credentials and 401 handling
  */
-async function apiRequest<T>(
+async function authenticatedFetch(
   endpoint: string,
-  options: RequestInit = {}
-): Promise<T> {
+  options: RequestInit = {},
+  defaultError = 'Request failed'
+): Promise<Response> {
   const token = getAuthToken();
 
   const headers: HeadersInit = {
     ...options.headers,
   };
 
-  // Add auth token if available
   if (token) {
     (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
   }
 
-  // Add content-type for JSON requests
   if (options.body && typeof options.body === 'string') {
     (headers as Record<string, string>)['Content-Type'] = 'application/json';
   }
@@ -86,7 +88,7 @@ async function apiRequest<T>(
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
     headers,
-    credentials: 'include',  // Send HttpOnly auth cookie
+    credentials: 'include',
   });
 
   if (!response.ok) {
@@ -98,9 +100,9 @@ async function apiRequest<T>(
       throw new Error('Session expired. Please log in again.');
     }
 
-    const error = await response.json().catch(() => ({ detail: 'Request failed' }));
-    let message = `HTTP ${response.status}`;
-    if (typeof error.detail === 'string') {
+    const error = await response.json().catch(() => ({ detail: defaultError }));
+    let message = defaultError || `HTTP ${response.status}`;
+    if (typeof error.detail === 'string' && error.detail) {
       message = error.detail;
     } else if (Array.isArray(error.detail)) {
       message = error.detail.map((e: { msg?: string }) => e.msg || JSON.stringify(e)).join('; ');
@@ -109,6 +111,18 @@ async function apiRequest<T>(
     }
     throw new Error(message);
   }
+
+  return response;
+}
+
+/**
+ * Make an authenticated API request
+ */
+async function apiRequest<T>(
+  endpoint: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const response = await authenticatedFetch(endpoint, options, 'Request failed');
 
   // Handle empty responses
   const text = await response.text();
@@ -312,7 +326,17 @@ export interface JobDescriptionResponse {
   is_active: boolean;
   candidates_screened: number;
   company?: string;
+  company_logo?: string;
   application_mode: ApplicationMode;
+  is_external?: boolean;
+  source_platform?: string;
+  external_apply_url?: string;
+  is_india?: boolean;
+  is_worldwide_remote?: boolean;
+  is_freelance?: boolean;
+  city?: string;
+  country?: string;
+  match_score?: number;
   created_at: string;
 }
 
@@ -596,6 +620,68 @@ export async function cleanupOrphanedScreeningResults(): Promise<{ message: stri
   });
 }
 
+// ==================== External Job Pipeline & Maintenance ====================
+
+export interface JobSyncStatusResponse {
+  status: string;
+  total_jobs: number;
+  active_jobs: number;
+  active_external_jobs: number;
+  india_tech_jobs: number;
+  worldwide_remote_jobs: number;
+  freelance_jobs: number;
+  last_synced_at: string | null;
+  source_breakdown: Record<string, number>;
+}
+
+export interface JobSyncResultResponse {
+  status: string;
+  track: string;
+  total_scanned: number;
+  new_ingested: number;
+  existing_updated: number;
+  india_tagged: number;
+  worldwide_remote_tagged: number;
+  freelance_tagged: number;
+  pruned_stale_count: number;
+  synced_at: string;
+}
+
+export async function syncExternalJobs(params?: {
+  track?: 'all' | 'fast' | 'india' | 'remote' | 'freelance' | 'enterprise';
+  limit_per_company?: number;
+  auto_prune?: boolean;
+}): Promise<JobSyncResultResponse> {
+  const query = new URLSearchParams();
+  if (params?.track) query.set('track', params.track);
+  if (params?.limit_per_company) query.set('limit_per_company', params.limit_per_company.toString());
+  if (params?.auto_prune !== undefined) query.set('auto_prune', params.auto_prune.toString());
+  const qs = query.toString();
+  return apiRequest(`/jobs/sync-external${qs ? `?${qs}` : ''}`, {
+    method: 'POST',
+  });
+}
+
+export async function pruneStaleJobs(days: number = 30): Promise<{
+  status: string;
+  pruned_count: number;
+  cutoff_days: number;
+  cutoff_date: string;
+  timestamp: string;
+}> {
+  return apiRequest(`/jobs/prune-stale?days=${days}`, {
+    method: 'POST',
+  });
+}
+
+export async function getJobSyncStatus(): Promise<JobSyncStatusResponse> {
+  return apiRequest('/jobs/sync-status');
+}
+
+export async function getCandidateJobSyncStatus(): Promise<JobSyncStatusResponse> {
+  return apiRequest('/candidate/sync-status');
+}
+
 // ==================== Health Check ====================
 
 export async function healthCheck(): Promise<{ status: string }> {
@@ -661,15 +747,87 @@ export interface CandidateApplication {
   score_visible?: boolean;
   feedback?: string;
   feedback_at?: string;
+  is_external?: boolean;
+  source_platform?: string;
+  external_apply_url?: string;
+  location?: string;
+  source?: string;
+  candidate_notes?: string;
 }
 
 export interface CandidateApplicationList {
   applications: CandidateApplication[];
   total: number;
+  status_counts?: Record<string, number>;
 }
 
-export async function getOpenJobs(): Promise<JobDescriptionResponse[]> {
-  return apiRequest('/candidate/jobs', { cache: 'no-store' });
+export interface JobsFeedParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  quick_filter?: string;
+  source_type?: 'all' | 'direct' | 'external';
+  job_type?: string;
+  location?: string;
+  experience?: string;
+  work_mode?: string;
+  salary_range?: string;
+  saved_only?: boolean;
+  sort_by?: string;
+  skills?: string[];
+}
+
+export interface PaginatedJobsFeedResponse {
+  jobs: JobDescriptionResponse[];
+  total: number;
+  page: number;
+  limit: number;
+  total_pages: number;
+  counts: {
+    all: number;
+    direct?: number;
+    external?: number;
+    high_match: number;
+    india: number;
+    worldwide_remote: number;
+    intern_fresher: number;
+    freelance: number;
+    remote: number;
+    saved: number;
+    applied: number;
+  };
+  facets: {
+    locations: string[];
+    experience_options: string[];
+    salary_options: string[];
+    job_types: Record<string, number>;
+    work_modes: Record<string, number>;
+    location_counts: Record<string, number>;
+    experience_counts: Record<string, number>;
+    salary_counts: Record<string, number>;
+  };
+}
+
+export async function getOpenJobs(limit: number = 1000): Promise<JobDescriptionResponse[]> {
+  return apiRequest(`/candidate/jobs?limit=${limit}`, { cache: 'no-store' });
+}
+
+export async function getOpenJobsFeed(params: JobsFeedParams = {}): Promise<PaginatedJobsFeedResponse> {
+  const qs = new URLSearchParams();
+  if (params.page) qs.set('page', String(params.page));
+  if (params.limit) qs.set('limit', String(params.limit));
+  if (params.search?.trim()) qs.set('search', params.search.trim());
+  if (params.quick_filter && params.quick_filter !== 'all') qs.set('quick_filter', params.quick_filter);
+  if (params.source_type && params.source_type !== 'all') qs.set('source_type', params.source_type);
+  if (params.job_type) qs.set('job_type', params.job_type);
+  if (params.location) qs.set('location', params.location);
+  if (params.experience) qs.set('experience', params.experience);
+  if (params.work_mode && params.work_mode !== 'all') qs.set('work_mode', params.work_mode);
+  if (params.salary_range) qs.set('salary_range', params.salary_range);
+  if (params.saved_only) qs.set('saved_only', 'true');
+  if (params.sort_by) qs.set('sort_by', params.sort_by);
+  if (params.skills && params.skills.length > 0) qs.set('skills', params.skills.join(','));
+  return apiRequest(`/candidate/jobs/feed?${qs.toString()}`, { cache: 'no-store' });
 }
 
 export async function getJobDetail(id: string): Promise<JobDescriptionResponse> {
@@ -683,12 +841,47 @@ export async function applyToJob(jobId: string, resumeId?: string): Promise<Cand
   });
 }
 
+export async function unapplyFromJob(jobId: string): Promise<{ message: string; job_id: string }> {
+  return apiRequest(`/candidate/jobs/${jobId}/apply`, {
+    method: 'DELETE',
+  });
+}
+
+export async function updateExternalApplicationStatus(
+  applicationId: string,
+  status: string,
+  note?: string
+): Promise<CandidateApplication> {
+  return apiRequest(`/candidate/applications/${applicationId}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status, note }),
+  });
+}
+
+export async function updateApplicationNotes(
+  applicationId: string,
+  notes: string
+): Promise<CandidateApplication> {
+  return apiRequest(`/candidate/applications/${applicationId}/notes`, {
+    method: 'PATCH',
+    body: JSON.stringify({ notes }),
+  });
+}
+
 export async function getCandidateApplications(
   page: number = 1,
-  limit: number = 100
+  limit: number = 100,
+  options?: { status?: string; search?: string; sort?: string }
 ): Promise<CandidateApplicationList> {
   const skip = (page - 1) * limit;
-  return apiRequest(`/candidate/applications?skip=${skip}&limit=${limit}`);
+  const params = new URLSearchParams({
+    skip: String(skip),
+    limit: String(limit),
+  });
+  if (options?.status) params.set('status', options.status);
+  if (options?.search && options.search.trim()) params.set('search', options.search.trim());
+  if (options?.sort) params.set('sort', options.sort);
+  return apiRequest(`/candidate/applications?${params.toString()}`);
 }
 
 export async function getApplicationDetail(id: string): Promise<CandidateApplication> {
@@ -714,22 +907,10 @@ export async function getCandidateResume(): Promise<ResumeVersion | { resume: Re
 export async function uploadCandidateResume(file: File): Promise<ResumeResponse> {
   const formData = new FormData();
   formData.append('file', file);
-
-  const token = getAuthToken();
-
-  const response = await fetch(`${API_BASE_URL}/candidate/resume`, {
+  const response = await authenticatedFetch('/candidate/resume', {
     method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${token}`,
-    },
     body: formData,
-  });
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ detail: 'Upload failed' }));
-    throw new Error(error.detail);
-  }
-
+  }, 'Upload failed');
   return response.json();
 }
 
@@ -750,6 +931,7 @@ export interface ResumeVersion {
     skills: string[];
     education: string;
     experience: string;
+    projects?: string[];
     summary: string | null;
     certifications: string[];
     languages: string[];
@@ -758,6 +940,15 @@ export interface ResumeVersion {
     years_of_experience: number | null;
   };
   is_parsed: boolean;
+  low_resume_confidence?: boolean;
+  confidence_warnings?: string[];
+  layout_metadata?: {
+    file_ext?: string;
+    page_count?: number;
+    has_tables?: boolean;
+    is_multi_column?: boolean;
+    word_count?: number;
+  };
   created_at: string;
   updated_at: string;
 }
@@ -772,22 +963,20 @@ export async function uploadCandidateResumeVersion(file: File, versionLabel?: st
   if (versionLabel) {
     formData.append('version_label', versionLabel);
   }
-
-  const token = getAuthToken();
-
-  const response = await fetch(`${API_BASE_URL}/candidate/resumes`, {
+  const response = await authenticatedFetch('/candidate/resumes', {
     method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${token}`,
-    },
     body: formData,
-  });
+  }, 'Upload failed');
+  return response.json();
+}
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ detail: 'Upload failed' }));
-    throw new Error(error.detail);
-  }
-
+export async function replaceCandidateResumeVersion(resumeId: string, file: File): Promise<ResumeVersion> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await authenticatedFetch(`/candidate/resumes/${resumeId}/replace`, {
+    method: 'PUT',
+    body: formData,
+  }, 'Replace failed');
   return response.json();
 }
 
@@ -810,28 +999,18 @@ export async function deleteCandidateResume(resumeId: string): Promise<{ message
 }
 
 export async function viewCandidateResume(resumeId: string): Promise<void> {
-  const token = getAuthToken();
-  if (!token) {
-    throw new Error('Not authenticated');
-  }
-  
-  const response = await fetch(`${API_BASE_URL}/candidate/resumes/${resumeId}/download`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-  
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ detail: 'Failed to download resume' }));
-    throw new Error(error.detail || 'Failed to download resume');
-  }
-  
+  const response = await authenticatedFetch(
+    `/candidate/resumes/${resumeId}/download`,
+    { method: 'GET' },
+    'Failed to download resume'
+  );
+
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
-  
+
   // Open in a new tab for viewing
-  window.open(url, '_blank');
-  
+  window.open(url, '_blank', 'noopener,noreferrer');
+
   // Clean up blob URL after a delay
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
@@ -931,6 +1110,10 @@ export async function getResumeImprovements(resumeId: string): Promise<ResumeImp
   return apiRequest(`/insights/${resumeId}/improvements`);
 }
 
+export type AvailabilityStatusType = 'active' | 'open' | 'unavailable';
+export type WorkModalityType = 'remote' | 'hybrid' | 'onsite';
+export type NoticePeriodType = 'immediate' | '2weeks' | '30days' | 'exploring';
+
 export interface CandidateProfile {
   name: string;
   email: string;
@@ -945,29 +1128,76 @@ export interface CandidateProfile {
   education?: string;
   skills?: string[];
   resume_url?: string;
+  availability_status?: AvailabilityStatusType;
+  work_modality?: WorkModalityType;
+  open_to_relocate?: boolean;
+  notice_period?: NoticePeriodType;
+  target_compensation?: string;
+  is_public_profile?: boolean;
+  public_slug?: string | null;
 }
 
-export async function getCandidateProfile(): Promise<CandidateProfile> {
-  return apiRequest('/candidate/profile');
-}
-
-export async function updateCandidateProfile(data: {
-  name?: string;
-  phone?: string;
-  location?: string;
+export interface PublicCandidateProfile {
+  slug?: string;
+  public_slug?: string;
+  name: string;
   title?: string;
   bio?: string;
+  location?: string;
+  experience_years?: number;
+  education?: string;
+  skills: string[];
   website?: string;
   linkedin?: string;
   github?: string;
-  experience_years?: number;
-  education?: string;
-  skills?: string[];
-}): Promise<CandidateProfile> {
-  return apiRequest('/candidate/profile', {
+  availability_status?: AvailabilityStatusType;
+  work_modality?: WorkModalityType;
+  open_to_relocate?: boolean;
+  notice_period?: NoticePeriodType;
+}
+
+function normalizeCandidateProfileResponse(u: any, fallback: Partial<CandidateProfile> = {}): CandidateProfile {
+  return {
+    name: u?.name ?? fallback.name ?? '',
+    email: u?.email ?? fallback.email ?? '',
+    phone: u?.phone ?? fallback.phone ?? '',
+    location: u?.location ?? fallback.location ?? '',
+    title: u?.title ?? fallback.title ?? '',
+    bio: u?.bio ?? fallback.bio ?? '',
+    website: u?.website ?? fallback.website ?? '',
+    linkedin: u?.linkedin ?? fallback.linkedin ?? '',
+    github: u?.github ?? fallback.github ?? '',
+    experience_years: u?.experience_years ?? fallback.experience_years ?? 0,
+    education: u?.education ?? fallback.education ?? '',
+    skills: Array.isArray(u?.skills) ? u.skills : fallback.skills || [],
+    resume_url: u?.resume_url ?? fallback.resume_url,
+    availability_status: u?.availability_status ?? fallback.availability_status ?? 'active',
+    work_modality: u?.work_modality ?? fallback.work_modality ?? 'remote',
+    open_to_relocate: u?.open_to_relocate ?? fallback.open_to_relocate ?? true,
+    notice_period: u?.notice_period ?? fallback.notice_period ?? '2weeks',
+    target_compensation: u?.target_compensation ?? fallback.target_compensation ?? '',
+    is_public_profile: Boolean(u?.is_public_profile ?? fallback.is_public_profile ?? false),
+    public_slug: u?.public_slug ?? fallback.public_slug ?? null,
+  };
+}
+
+export async function getCandidateProfile(): Promise<CandidateProfile> {
+  const res = await apiRequest<any>('/candidate/profile');
+  return normalizeCandidateProfileResponse(res?.user || res);
+}
+
+export async function updateCandidateProfile(
+  data: Partial<CandidateProfile>
+): Promise<CandidateProfile> {
+  const res = await apiRequest<any>('/candidate/profile', {
     method: 'PUT',
     body: JSON.stringify(data),
   });
+  return normalizeCandidateProfileResponse(res?.user || res, data);
+}
+
+export async function getPublicCandidateProfile(slug: string): Promise<PublicCandidateProfile> {
+  return apiRequest(`/candidate/public/${encodeURIComponent(slug)}`);
 }
 
 export interface CandidateDashboardStats {
@@ -1172,12 +1402,6 @@ export async function reparseResume(resumeId: string): Promise<ResumeResponse> {
   });
 }
 
-export async function reindexRAG(): Promise<{ message: string; documents_indexed: number }> {
-  return apiRequest('/chat/reindex', {
-    method: 'POST',
-  });
-}
-
 // ==================== HR Feedback ====================
 
 export async function sendCandidateFeedback(
@@ -1210,7 +1434,11 @@ export interface OptimizeChange {
   detail: string;
 }
 
-export async function optimizeResumeWithAI(resumeId: string, instructions?: string): Promise<{
+export async function optimizeResumeWithAI(
+  resumeId: string,
+  instructions?: string,
+  targetJobId?: string
+): Promise<{
   original_text: string;
   improved_text: string;
   changes: OptimizeChange[];
@@ -1220,8 +1448,22 @@ export async function optimizeResumeWithAI(resumeId: string, instructions?: stri
 }> {
   return apiRequest(`/insights/${resumeId}/optimize`, {
     method: 'POST',
-    body: instructions ? JSON.stringify({ instructions }) : undefined,
-    headers: instructions ? { 'Content-Type': 'application/json' } : undefined,
+    body: JSON.stringify({
+      instructions: instructions || undefined,
+      target_job_id: targetJobId || undefined,
+    }),
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+export async function transformBulletWithAI(
+  bullet: string,
+  strategy: 'metrics' | 'leadership' | 'scale' = 'metrics'
+): Promise<{ transformed_bullet: string; grounded: boolean }> {
+  return apiRequest('/insights/transform-bullet', {
+    method: 'POST',
+    body: JSON.stringify({ bullet, strategy }),
+    headers: { 'Content-Type': 'application/json' },
   });
 }
 
@@ -1275,4 +1517,90 @@ export async function deleteNotification(notificationId: string): Promise<void> 
 
 export async function deleteAllNotifications(): Promise<void> {
   return apiRequest('/notifications/all', { method: 'DELETE' });
+}
+
+// ==================== Candidate Job Alerts ====================
+
+export interface JobAlertItem {
+  id: string;
+  candidate_id: string;
+  title: string;
+  keywords: string[];
+  tracks: string[];
+  min_match_score: number;
+  is_active: boolean;
+  matches_count: number;
+  last_evaluated_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface JobAlertCreatePayload {
+  title: string;
+  keywords: string[];
+  tracks: string[];
+  min_match_score?: number;
+  is_active?: boolean;
+}
+
+export interface JobAlertUpdatePayload {
+  title?: string;
+  keywords?: string[];
+  tracks?: string[];
+  min_match_score?: number;
+  is_active?: boolean;
+}
+
+export interface JobAlertPreviewItem {
+  id: string;
+  title: string;
+  company?: string;
+  location?: string;
+  is_india?: boolean;
+  is_worldwide_remote?: boolean;
+  is_freelance?: boolean;
+  source_platform?: string;
+  estimated_match: number;
+}
+
+export interface JobAlertTestResponse {
+  total_matching_jobs: number;
+  preview_jobs: JobAlertPreviewItem[];
+}
+
+export async function getJobAlerts(): Promise<JobAlertItem[]> {
+  return apiRequest('/candidate/alerts');
+}
+
+export async function createJobAlert(payload: JobAlertCreatePayload): Promise<JobAlertItem> {
+  return apiRequest('/candidate/alerts', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateJobAlert(alertId: string, payload: JobAlertUpdatePayload): Promise<JobAlertItem> {
+  return apiRequest(`/candidate/alerts/${alertId}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteJobAlert(alertId: string): Promise<{ message: string }> {
+  return apiRequest(`/candidate/alerts/${alertId}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function testJobAlert(alertId: string): Promise<JobAlertTestResponse> {
+  return apiRequest(`/candidate/alerts/${alertId}/test`, {
+    method: 'POST',
+  });
+}
+
+export async function previewJobAlert(payload: JobAlertCreatePayload): Promise<JobAlertTestResponse> {
+  return apiRequest('/candidate/alerts/preview', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }

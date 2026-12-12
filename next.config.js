@@ -2,15 +2,13 @@
 const nextConfig = {
   reactStrictMode: true,
   
-  // Optimize for faster builds
-  swcMinify: true,
   
   // Enable standalone output for Docker deployment
   output: 'standalone',
   
   // Reduce bundle size by excluding large dependencies from client
   experimental: {
-    optimizePackageImports: ['lucide-react', 'recharts', 'framer-motion'],
+    optimizePackageImports: ['lucide-react', 'recharts', 'motion'],
   },
 
   // Security headers
@@ -38,8 +36,7 @@ const nextConfig = {
               "script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV !== 'production' ? " 'unsafe-eval'" : ""),
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob:",
-              "font-src 'self' data:",
-              "connect-src 'self' " + apiOrigin + " wss://" + apiHost + (process.env.NODE_ENV !== 'production' ? " ws://localhost:*" : ""),
+              "connect-src 'self' " + apiOrigin + " ws://localhost:8000 ws://127.0.0.1:8000 wss://" + apiHost + " ws://" + apiHost,
               "frame-ancestors 'none'",
               "base-uri 'self'",
               "form-action 'self'",

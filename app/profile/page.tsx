@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Suspense, ComponentType, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   User, Mail, Lock, Bell, Moon, Sun, Shield, Trash2,
   Download, LogOut, Save, Eye, EyeOff, Check, AlertCircle,
@@ -17,17 +17,20 @@ import * as api from '@/lib/api';
 import { useDebounceCallback } from '@/hooks/useDebounce';
 
 /* ─── reusable toggle ─── */
-function Toggle({ enabled, onChange, accentColor = 'cyan' }: { enabled: boolean; onChange: () => void; accentColor?: string }) {
-  const colors: Record<string, string> = {
-    cyan: 'bg-cyan-500 shadow-cyan-500/40',
-    amber: 'bg-amber-500 shadow-amber-500/40',
-    purple: 'bg-purple-500 shadow-purple-500/40',
-    emerald: 'bg-emerald-500 shadow-emerald-500/40',
-    red: 'bg-red-500 shadow-red-500/40',
-  };
+function Toggle({ enabled, onChange }: { enabled: boolean; onChange: () => void; accentColor?: string }) {
   return (
-    <button onClick={onChange} className={`relative w-12 h-6 rounded-full transition-all duration-300 ${enabled ? `${colors[accentColor]} shadow-lg` : 'bg-white/10'}`}>
-      <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full shadow-md transition-all duration-300 ${enabled ? 'translate-x-6 bg-white' : 'translate-x-0 bg-gray-400'}`} />
+    <button
+      type="button"
+      onClick={onChange}
+      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+        enabled ? 'bg-[#18181B] dark:bg-white' : 'bg-[#E5E7EB] dark:bg-[#27272A]'
+      }`}
+    >
+      <span
+        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white dark:bg-[#18181B] shadow-sm ring-0 transition duration-200 ease-in-out ${
+          enabled ? 'translate-x-5 !bg-white dark:!bg-[#18181B]' : 'translate-x-0'
+        }`}
+      />
     </button>
   );
 }
@@ -42,45 +45,49 @@ function PasswordStrength({ password }: { password: string }) {
     if (/[A-Z]/.test(password)) s++;
     if (/\d/.test(password)) s++;
     if (/[^A-Za-z0-9]/.test(password)) s++;
-    if (s <= 1) return { score: 20, label: 'Weak', color: 'bg-red-500' };
-    if (s <= 2) return { score: 40, label: 'Fair', color: 'bg-orange-500' };
-    if (s <= 3) return { score: 60, label: 'Good', color: 'bg-yellow-500' };
-    if (s <= 4) return { score: 80, label: 'Strong', color: 'bg-cyan-500' };
-    return { score: 100, label: 'Excellent', color: 'bg-emerald-500' };
+    if (s <= 1) return { score: 20, label: 'Weak', color: 'bg-rose-500' };
+    if (s <= 2) return { score: 40, label: 'Fair', color: 'bg-amber-500' };
+    if (s <= 3) return { score: 60, label: 'Good', color: 'bg-amber-600' };
+    if (s <= 4) return { score: 80, label: 'Strong', color: 'bg-emerald-600' };
+    return { score: 100, label: 'Excellent', color: 'bg-emerald-600' };
   };
   const { score, label, color } = getStrength();
   if (!password) return null;
   return (
     <div className="mt-2 space-y-1">
-      <div className="h-1.5 rounded-full bg-white/5 overflow-hidden">
-        <motion.div initial={{ width: 0 }} animate={{ width: `${score}%` }} className={`h-full rounded-full ${color}`} transition={{ duration: 0.4 }} />
+      <div className="h-1 rounded-full bg-[#E5E7EB] dark:bg-[#27272A] overflow-hidden">
+        <motion.div initial={{ width: 0 }} animate={{ width: `${score}%` }} className={`h-full rounded-full ${color}`} transition={{ duration: 0.3 }} />
       </div>
-      <p className="text-xs text-gray-400">{label}</p>
+      <p className="text-[11px] font-mono text-[#71717A] dark:text-[#A1A1AA]">{label}</p>
     </div>
   );
 }
 
-/* ─── glass card wrapper ─── */
+/* ─── card wrapper ─── */
 function GlassCard({ children, className = '', danger = false }: { children: React.ReactNode; className?: string; danger?: boolean }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
-      className={`rounded-2xl backdrop-blur-xl border p-6 ${danger ? 'bg-red-500/5 border-red-500/20' : 'bg-white/[0.03] border-white/[0.06]'} ${className}`}
+    <div
+      className={`rounded-2xl border p-6 transition-all ${
+        danger
+          ? 'bg-rose-50/40 dark:bg-rose-950/20 border-rose-200/60 dark:border-rose-900/40'
+          : 'bg-white dark:bg-[#12131A] border-[#E5E7EB] dark:border-[#27272A] shadow-xs'
+      } ${className}`}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }
 
 /* ─── section heading ─── */
-function SectionHeading({ icon: Icon, title, subtitle, iconColor = 'text-cyan-400' }: { icon: ComponentType<{ className?: string }>; title: string; subtitle?: string; iconColor?: string }) {
+function SectionHeading({ icon: Icon, title, subtitle }: { icon: ComponentType<{ className?: string }>; title: string; subtitle?: string; iconColor?: string }) {
   return (
     <div className="flex items-center gap-3 mb-6">
-      <div className={`w-10 h-10 rounded-xl bg-white/[0.06] flex items-center justify-center ${iconColor}`}>
-        <Icon className="w-5 h-5" />
+      <div className="w-9 h-9 rounded-xl bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-center text-[#18181B] dark:text-white">
+        <Icon className="w-4 h-4" />
       </div>
       <div>
-        <h2 className="text-lg font-semibold text-white">{title}</h2>
-        {subtitle && <p className="text-sm text-gray-400">{subtitle}</p>}
+        <h2 className="text-sm font-bold text-[#18181B] dark:text-white tracking-tight">{title}</h2>
+        {subtitle && <p className="text-xs text-[#71717A] dark:text-[#A1A1AA] mt-0.5">{subtitle}</p>}
       </div>
     </div>
   );
@@ -90,16 +97,17 @@ function SectionHeading({ icon: Icon, title, subtitle, iconColor = 'text-cyan-40
 function GlassInput({ icon: Icon, label, disabled = false, ...props }: { icon: ComponentType<{ className?: string }>; label: string; disabled?: boolean } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-300 mb-2">{label}</label>
+      <label className="block text-xs font-semibold uppercase tracking-wider text-[#71717A] dark:text-[#A1A1AA] mb-1.5">{label}</label>
       <div className="relative group">
-        <Icon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-gray-500 group-focus-within:text-cyan-400 transition-colors" />
+        <Icon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A1A1AA] group-focus-within:text-[#18181B] dark:group-focus-within:text-white transition-colors" />
         <input
           {...props}
           disabled={disabled}
-          className={`w-full pl-11 pr-4 py-3 rounded-xl border bg-white/[0.03] text-white placeholder-gray-500 transition-all duration-200 focus:outline-none ${disabled
-              ? 'border-white/[0.04] text-gray-500 cursor-not-allowed'
-              : 'border-white/[0.08] focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 focus:bg-white/[0.05]'
-            }`}
+          className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs font-medium transition-all ${
+            disabled
+              ? 'border-[#E5E7EB] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#1C1D26] text-[#A1A1AA] cursor-not-allowed'
+              : 'border-[#E5E7EB] dark:border-[#27272A] bg-[#F8F9FD] dark:bg-[#18181B] text-[#18181B] dark:text-white placeholder-[#A1A1AA] focus:outline-none focus:border-[#18181B] dark:focus:border-white'
+          }`}
         />
       </div>
     </div>
@@ -215,40 +223,40 @@ function ProfileContent() {
   if (!isAuthenticated || !user) return null;
 
   const tabs = [
-    { id: 'profile', name: 'Profile', icon: User, color: 'from-cyan-500 to-blue-500' },
-    { id: 'notifications', name: 'Notifications', icon: BellRing, color: 'from-rose-500 to-orange-500' },
-    { id: 'security', name: 'Security', icon: Shield, color: 'from-amber-500 to-orange-500' },
-    { id: 'preferences', name: 'Preferences', icon: Palette, color: 'from-purple-500 to-pink-500' },
-    { id: 'activity', name: 'Activity', icon: Activity, color: 'from-emerald-500 to-teal-500' },
+    { id: 'profile', name: 'Profile Information', icon: User },
+    { id: 'notifications', name: 'Notification Preferences', icon: BellRing },
+    { id: 'security', name: 'Security & Access', icon: Shield },
+    { id: 'preferences', name: 'Workspace Preferences', icon: Palette },
+    { id: 'activity', name: 'Activity Log', icon: Activity },
   ];
 
   return (
-    <div className="min-h-screen py-8" style={{ background: 'linear-gradient(145deg, #0a0f1e 0%, #111827 50%, #0d1321 100%)' }}>
+    <div className="min-h-screen bg-[#F8F9FD] dark:bg-[#0C0D12] text-[#18181B] dark:text-white py-10 transition-colors">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
 
         {/* ── Header ── */}
-        <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
-          <div className="flex items-center gap-3 mb-1">
-            <div className="px-3 py-1 rounded-full bg-gradient-to-r from-cyan-500/10 to-purple-500/10 border border-cyan-500/20">
-              <span className="text-xs font-semibold tracking-widest text-cyan-400 uppercase">Account Settings</span>
-            </div>
-          </div>
-          <h1 className="text-3xl font-bold text-white mt-3">Manage Your Account</h1>
-          <p className="text-gray-400 mt-1">Profile, security, preferences and activity — all in one place</p>
-        </motion.div>
+        <div className="mb-8 pb-6 border-b border-[#E5E7EB] dark:border-[#27272A]">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#18181B] dark:text-white">
+            Account Settings
+          </h1>
+          <p className="text-xs sm:text-sm text-[#71717A] dark:text-[#A1A1AA] mt-1">
+            Manage personal credentials, notification channels, security policies, and workspace activity.
+          </p>
+        </div>
 
         {/* ── Toast ── */}
         <AnimatePresence>
           {message && (
             <motion.div
-              initial={{ opacity: 0, y: -10, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -10, scale: 0.95 }}
-              className={`mb-6 p-4 rounded-xl backdrop-blur-xl border flex items-center gap-3 ${message.type === 'success'
-                  ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
-                  : 'bg-red-500/10 border-red-500/20 text-red-400'
-                }`}
+              initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
+              className={`mb-6 p-4 rounded-xl border flex items-center gap-3 text-xs font-medium ${
+                message.type === 'success'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200/60 dark:border-emerald-900/40 text-emerald-800 dark:text-emerald-300'
+                  : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200/60 dark:border-rose-900/40 text-rose-800 dark:text-rose-300'
+              }`}
             >
-              {message.type === 'success' ? <CheckCircle2 className="h-5 w-5 flex-shrink-0" /> : <XCircle className="h-5 w-5 flex-shrink-0" />}
-              <span className="text-sm font-medium">{message.text}</span>
+              {message.type === 'success' ? <CheckCircle2 className="h-4 w-4 flex-shrink-0" /> : <XCircle className="h-4 w-4 flex-shrink-0" />}
+              <span>{message.text}</span>
             </motion.div>
           )}
         </AnimatePresence>
@@ -256,26 +264,19 @@ function ProfileContent() {
         <div className="flex flex-col lg:flex-row gap-6">
 
           {/* ── Sidebar ── */}
-          <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="lg:w-72 flex-shrink-0">
-            <div className="rounded-2xl backdrop-blur-xl bg-white/[0.03] border border-white/[0.06] overflow-hidden">
+          <div className="lg:w-64 flex-shrink-0">
+            <div className="rounded-2xl bg-white dark:bg-[#12131A] border border-[#E5E7EB] dark:border-[#27272A] shadow-xs overflow-hidden">
 
               {/* Avatar hero */}
-              <div className="p-6 border-b border-white/[0.06]">
-                <div className="flex items-center gap-4">
-                  <div className="relative">
-                    <div className="w-14 h-14 rounded-full bg-gradient-to-br from-cyan-500 to-purple-600 p-[2px]">
-                      <div className="w-full h-full rounded-full bg-[#0f1629] flex items-center justify-center">
-                        <span className="text-xl font-bold bg-gradient-to-r from-cyan-400 to-purple-400 bg-clip-text text-transparent">
-                          {user.name.charAt(0).toUpperCase()}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-emerald-500 border-2 border-[#0f1629]" />
+              <div className="p-5 border-b border-[#E5E7EB] dark:border-[#27272A]">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-10 h-10 rounded-xl bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] flex items-center justify-center font-bold text-sm flex-shrink-0">
+                    {user.name.charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0">
-                    <p className="font-semibold text-white truncate">{user.name}</p>
-                    <p className="text-sm text-gray-400 truncate">{user.email}</p>
-                    <span className="inline-block mt-1 px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                    <p className="text-xs font-bold text-[#18181B] dark:text-white truncate">{user.name}</p>
+                    <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA] truncate">{user.email}</p>
+                    <span className="inline-block mt-1 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider rounded-md bg-[#F4F4F5] dark:bg-[#1E202E] text-[#71717A] dark:text-[#A1A1AA] border border-[#E5E7EB] dark:border-[#27272A]">
                       {user.role || 'Recruiter'}
                     </span>
                   </div>
@@ -283,90 +284,86 @@ function ProfileContent() {
               </div>
 
               {/* Nav */}
-              <nav className="p-3 space-y-1">
-                {tabs.map((tab) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all duration-200 group relative overflow-hidden ${activeTab === tab.id
-                        ? 'text-white'
-                        : 'text-gray-400 hover:text-white hover:bg-white/[0.04]'
+              <nav className="p-2 space-y-1">
+                {tabs.map((tab) => {
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition-all ${
+                        isActive
+                          ? 'bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] font-semibold'
+                          : 'text-[#71717A] dark:text-[#A1A1AA] hover:bg-[#F4F4F5] dark:hover:bg-[#1C1D26] hover:text-[#18181B] dark:hover:text-white'
                       }`}
-                  >
-                    {activeTab === tab.id && (
-                      <motion.div layoutId="activeTab" className={`absolute inset-0 bg-gradient-to-r ${tab.color} opacity-[0.12] rounded-xl`} transition={{ type: 'spring', duration: 0.5 }} />
-                    )}
-                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${activeTab === tab.id ? `bg-gradient-to-r ${tab.color} text-white shadow-lg` : 'bg-white/[0.06] text-gray-400 group-hover:text-gray-200'
-                      }`}>
-                      <tab.icon className="h-4 w-4" />
-                    </div>
-                    <span className="font-medium text-sm relative z-10">{tab.name}</span>
-                    <ChevronRight className={`h-4 w-4 ml-auto transition-all relative z-10 ${activeTab === tab.id ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-2'}`} />
-                  </button>
-                ))}
+                    >
+                      <tab.icon className="h-4 w-4 flex-shrink-0" />
+                      <span className="text-xs">{tab.name}</span>
+                      <ChevronRight className={`h-3.5 w-3.5 ml-auto transition-transform ${isActive ? 'opacity-100' : 'opacity-0'}`} />
+                    </button>
+                  );
+                })}
               </nav>
 
               {/* Logout */}
-              <div className="p-3 pt-0">
-                <div className="border-t border-white/[0.06] pt-3">
+              <div className="p-2 pt-0">
+                <div className="border-t border-[#E5E7EB] dark:border-[#27272A] pt-2">
                   <button
                     onClick={handleLogout}
-                    className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-red-400 hover:bg-red-500/10 transition-all duration-200 group"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-all text-xs font-semibold"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-red-500/10 flex items-center justify-center group-hover:bg-red-500/20 transition-colors">
-                      <LogOut className="h-4 w-4" />
-                    </div>
-                    <span className="font-medium text-sm">Sign Out</span>
+                    <LogOut className="h-4 w-4" />
+                    <span>Sign Out</span>
                   </button>
                 </div>
               </div>
             </div>
-          </motion.div>
+          </div>
 
           {/* ── Main Content ── */}
-          <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0">
             <AnimatePresence mode="wait">
 
               {/* ═══════ PROFILE TAB ═══════ */}
               {activeTab === 'profile' && (
-                <motion.div key="profile" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} className="space-y-6">
+                <motion.div key="profile" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="space-y-6">
                   <GlassCard>
-                    <SectionHeading icon={User} title="Profile Information" subtitle="Update your personal details" />
+                    <SectionHeading icon={User} title="Profile Information" subtitle="Update your personal recruiter credentials and company association" />
 
-                    <div className="space-y-5">
-                      <GlassInput icon={User} label="Full Name" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter your name" />
-                      <GlassInput icon={Mail} label="Email Address" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter your email" />
-                      <GlassInput icon={Building} label="Company Name" type="text" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Enter your company name" />
-                      <GlassInput icon={Briefcase} label="Role" type="text" value={user.role || 'Recruiter'} disabled />
+                    <div className="space-y-4">
+                      <GlassInput icon={User} label="Full Name" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter your full name" />
+                      <GlassInput icon={Mail} label="Email Address" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter your work email" />
+                      <GlassInput icon={Building} label="Organization / Company" type="text" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="e.g. Acme Corp" />
+                      <GlassInput icon={Briefcase} label="Platform Role" type="text" value={user.role || 'Recruiter'} disabled />
 
-                      <div className="pt-3">
-                        <motion.button
-                          whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
+                      <div className="pt-2">
+                        <button
+                          type="button"
                           onClick={handleUpdateProfile} disabled={saving}
-                          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-medium text-sm shadow-lg shadow-cyan-500/25 hover:shadow-cyan-500/40 transition-shadow disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#18181B] hover:bg-black dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-[#18181B] text-xs font-semibold shadow-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          <Save className="h-4 w-4" />
-                          {saving ? 'Saving...' : 'Save Changes'}
-                        </motion.button>
+                          <Save className="h-3.5 w-3.5" />
+                          <span>{saving ? 'Saving...' : 'Save Profile Changes'}</span>
+                        </button>
                       </div>
                     </div>
                   </GlassCard>
 
                   {/* Account info snippet */}
                   <GlassCard>
-                    <SectionHeading icon={Globe} title="Account Details" iconColor="text-purple-400" />
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <SectionHeading icon={Globe} title="Account Details" subtitle="Workspace metadata and access status" />
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       {[
-                        { label: 'Member Since', value: 'Jan 2025', icon: Clock, color: 'text-cyan-400' },
-                        { label: 'Account Type', value: 'Professional', icon: Zap, color: 'text-amber-400' },
-                        { label: 'Status', value: 'Active', icon: CheckCircle2, color: 'text-emerald-400' },
+                        { label: 'Member Since', value: 'Jan 2025', icon: Clock },
+                        { label: 'Account Tier', value: 'Enterprise Recruiter', icon: Zap },
+                        { label: 'Status', value: 'Active', icon: CheckCircle2 },
                       ].map((item) => (
-                        <div key={item.label} className="p-4 rounded-xl bg-white/[0.03] border border-white/[0.04]">
-                          <div className="flex items-center gap-2 mb-2">
-                            <item.icon className={`h-4 w-4 ${item.color}`} />
-                            <span className="text-xs text-gray-500 uppercase tracking-wider">{item.label}</span>
+                        <div key={item.label} className="p-3.5 rounded-xl bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#27272A]">
+                          <div className="flex items-center gap-2 mb-1.5">
+                            <item.icon className="h-3.5 w-3.5 text-[#71717A] dark:text-[#A1A1AA]" />
+                            <span className="text-[10px] font-mono uppercase tracking-wider text-[#71717A] dark:text-[#A1A1AA]">{item.label}</span>
                           </div>
-                          <p className="text-white font-semibold">{item.value}</p>
+                          <p className="text-xs font-bold text-[#18181B] dark:text-white">{item.value}</p>
                         </div>
                       ))}
                     </div>
@@ -376,40 +373,44 @@ function ProfileContent() {
 
               {/* ═══════ NOTIFICATIONS TAB ═══════ */}
               {activeTab === 'notifications' && (
-                <motion.div key="notifications" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} className="space-y-6">
+                <motion.div key="notifications" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="space-y-6">
                   <GlassCard>
-                    <SectionHeading icon={BellRing} title="Notification Preferences" subtitle="Choose which real-time notifications you want to receive" iconColor="text-rose-400" />
+                    <SectionHeading icon={BellRing} title="Notification Channels" subtitle="Select which real-time hiring events trigger notifications" />
 
-                    <div className="space-y-3">
+                    <div className="space-y-2.5">
                       {[
-                        { key: 'resume_uploads', label: 'Resume Uploads', desc: 'When new resumes are uploaded to the system', icon: Upload, color: 'cyan', borderColor: 'border-l-cyan-500' },
-                        { key: 'candidate_scoring', label: 'Candidate Scoring', desc: 'When candidates are scored / screened against jobs', icon: Zap, color: 'amber', borderColor: 'border-l-amber-500' },
-                        { key: 'new_applications', label: 'New Applications', desc: 'When candidates apply for your jobs', icon: Briefcase, color: 'emerald', borderColor: 'border-l-emerald-500' },
-                        { key: 'messages', label: 'Messages', desc: 'When you receive new messages from candidates', icon: MessageSquare, color: 'purple', borderColor: 'border-l-purple-500' },
-                        { key: 'job_updates', label: 'Job Updates', desc: 'When jobs are created or deleted', icon: Building, color: 'cyan', borderColor: 'border-l-cyan-500' },
-                        { key: 'interviews', label: 'Interviews', desc: 'When interview analyses are completed', icon: Clock, color: 'amber', borderColor: 'border-l-amber-500' },
+                        { key: 'resume_uploads', label: 'Resume Upload Ingestion', desc: 'Alert when batches are uploaded and ready for parsing', icon: Upload },
+                        { key: 'candidate_scoring', label: 'Evaluation Scoring Completed', desc: 'Alert when semantic alignment results finish calculating', icon: Zap },
+                        { key: 'new_applications', label: 'Inbound Candidate Applications', desc: 'Alert when candidates apply through the job portal', icon: Briefcase },
+                        { key: 'messages', label: 'Direct Candidate Messages', desc: 'Alert upon receipt of candidate chat communications', icon: MessageSquare },
+                        { key: 'job_updates', label: 'Requisition Lifecycle Updates', desc: 'Alert when positions are opened, modified, or archived', icon: Building },
+                        { key: 'interviews', label: 'Interview Intelligence Alerts', desc: 'Alert when speech transcription and sentiment analysis completes', icon: Clock },
                       ].map((item) => (
-                        <div key={item.key} className={`flex items-center justify-between p-4 rounded-xl bg-white/[0.03] border border-white/[0.04] border-l-2 ${item.borderColor}`}>
-                          <div className="flex items-center gap-4">
-                            <div className={`w-9 h-9 rounded-lg bg-${item.color}-500/10 flex items-center justify-center text-${item.color}-400`}>
+                        <div key={item.key} className="flex items-center justify-between p-3.5 rounded-xl bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#27272A]">
+                          <div className="flex items-center gap-3 min-w-0 pr-3">
+                            <div className="w-8 h-8 rounded-lg bg-white dark:bg-[#27272A] border border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-center text-[#18181B] dark:text-white flex-shrink-0">
                               <item.icon className="h-4 w-4" />
                             </div>
-                            <div>
-                              <p className="text-sm font-medium text-white">{item.label}</p>
-                              <p className="text-xs text-gray-500">{item.desc}</p>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-[#18181B] dark:text-white">{item.label}</p>
+                              <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA] truncate">{item.desc}</p>
                             </div>
                           </div>
                           <Toggle
                             enabled={notifPrefs[item.key] !== false}
                             onChange={() => setNotifPrefs(prev => ({ ...prev, [item.key]: !prev[item.key] }))}
-                            accentColor={item.color}
                           />
                         </div>
                       ))}
                     </div>
 
                     {/* Save Button */}
-                    <div className="flex justify-end mt-6">
+                    <div className="flex items-center justify-between pt-4 mt-2 border-t border-[#E5E7EB] dark:border-[#27272A]">
+                      {saveStatus ? (
+                        <span className={`text-xs font-medium ${saveStatus.type === 'success' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                          {saveStatus.message}
+                        </span>
+                      ) : <span />}
                       <button
                         onClick={async () => {
                           setSavingNotifPrefs(true);
@@ -419,23 +420,23 @@ function ProfileContent() {
                             if (user) {
                               setUser({ ...user, notification_preferences: notifPrefs });
                             }
-                            setSaveStatus({ type: 'success', message: 'Notification preferences saved!' });
+                            setSaveStatus({ type: 'success', message: 'Preferences updated successfully' });
                           } catch {
-                            setSaveStatus({ type: 'error', message: 'Failed to save notification preferences' });
+                            setSaveStatus({ type: 'error', message: 'Failed to update preferences' });
                           } finally {
                             setSavingNotifPrefs(false);
                             setTimeout(() => setSaveStatus(null), 3000);
                           }
                         }}
                         disabled={savingNotifPrefs}
-                        className="flex items-center gap-2 px-6 py-2.5 rounded-xl font-medium text-sm bg-gradient-to-r from-rose-500 to-orange-500 text-white hover:shadow-lg hover:shadow-rose-500/25 transition-all duration-300 disabled:opacity-50"
+                        className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#18181B] hover:bg-black dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-[#18181B] shadow-xs transition-all disabled:opacity-50"
                       >
                         {savingNotifPrefs ? (
-                          <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          <div className="w-3.5 h-3.5 border-2 border-[#18181B] dark:border-white border-t-transparent rounded-full animate-spin" />
                         ) : (
-                          <Save className="h-4 w-4" />
+                          <Save className="h-3.5 w-3.5" />
                         )}
-                        {savingNotifPrefs ? 'Saving...' : 'Save Preferences'}
+                        <span>{savingNotifPrefs ? 'Saving...' : 'Save Notification Preferences'}</span>
                       </button>
                     </div>
                   </GlassCard>
@@ -444,22 +445,22 @@ function ProfileContent() {
 
               {/* ═══════ SECURITY TAB ═══════ */}
               {activeTab === 'security' && (
-                <motion.div key="security" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} className="space-y-6">
+                <motion.div key="security" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="space-y-6">
                   <GlassCard>
-                    <SectionHeading icon={KeyRound} title="Change Password" subtitle="Keep your account secure" iconColor="text-amber-400" />
+                    <SectionHeading icon={KeyRound} title="Change Password" subtitle="Ensure your account uses a robust, unique password" />
 
-                    <div className="space-y-5">
+                    <div className="space-y-4">
                       {/* Current */}
                       <div>
-                        <label className="block text-sm font-medium text-gray-300 mb-2">Current Password</label>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-[#71717A] dark:text-[#A1A1AA] mb-1.5">Current Password</label>
                         <div className="relative group">
-                          <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500 group-focus-within:text-amber-400 transition-colors" />
+                          <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A1A1AA] group-focus-within:text-[#18181B] dark:group-focus-within:text-white transition-colors" />
                           <input
                             type={showCurrentPassword ? 'text' : 'password'} value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)}
-                            className="w-full pl-11 pr-12 py-3 rounded-xl border border-white/[0.08] bg-white/[0.03] text-white placeholder-gray-500 focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20 focus:outline-none transition-all"
+                            className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-[#E5E7EB] dark:border-[#27272A] bg-[#F8F9FD] dark:bg-[#18181B] text-xs font-medium text-[#18181B] dark:text-white placeholder-[#A1A1AA] focus:outline-none focus:border-[#18181B] dark:focus:border-white transition-all"
                             placeholder="Enter current password"
                           />
-                          <button type="button" onClick={() => setShowCurrentPassword(!showCurrentPassword)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors">
+                          <button type="button" onClick={() => setShowCurrentPassword(!showCurrentPassword)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-white transition-colors">
                             {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                           </button>
                         </div>
@@ -467,15 +468,15 @@ function ProfileContent() {
 
                       {/* New */}
                       <div>
-                        <label className="block text-sm font-medium text-gray-300 mb-2">New Password</label>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-[#71717A] dark:text-[#A1A1AA] mb-1.5">New Password</label>
                         <div className="relative group">
-                          <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500 group-focus-within:text-amber-400 transition-colors" />
+                          <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A1A1AA] group-focus-within:text-[#18181B] dark:group-focus-within:text-white transition-colors" />
                           <input
                             type={showNewPassword ? 'text' : 'password'} value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
-                            className="w-full pl-11 pr-12 py-3 rounded-xl border border-white/[0.08] bg-white/[0.03] text-white placeholder-gray-500 focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20 focus:outline-none transition-all"
-                            placeholder="Enter new password"
+                            className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-[#E5E7EB] dark:border-[#27272A] bg-[#F8F9FD] dark:bg-[#18181B] text-xs font-medium text-[#18181B] dark:text-white placeholder-[#A1A1AA] focus:outline-none focus:border-[#18181B] dark:focus:border-white transition-all"
+                            placeholder="Enter new password (minimum 12 characters)"
                           />
-                          <button type="button" onClick={() => setShowNewPassword(!showNewPassword)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors">
+                          <button type="button" onClick={() => setShowNewPassword(!showNewPassword)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-white transition-colors">
                             {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                           </button>
                         </div>
@@ -484,106 +485,109 @@ function ProfileContent() {
 
                       {/* Confirm */}
                       <div>
-                        <label className="block text-sm font-medium text-gray-300 mb-2">Confirm New Password</label>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-[#71717A] dark:text-[#A1A1AA] mb-1.5">Confirm New Password</label>
                         <div className="relative group">
-                          <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500 group-focus-within:text-amber-400 transition-colors" />
+                          <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A1A1AA] group-focus-within:text-[#18181B] dark:group-focus-within:text-white transition-colors" />
                           <input
                             type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
-                            className={`w-full pl-11 pr-11 py-3 rounded-xl border bg-white/[0.03] text-white placeholder-gray-500 focus:outline-none transition-all ${confirmPassword && confirmPassword !== newPassword
-                                ? 'border-red-500/50 focus:ring-1 focus:ring-red-500/20'
-                                : confirmPassword && confirmPassword === newPassword
-                                  ? 'border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/20'
-                                  : 'border-white/[0.08] focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20'
-                              }`}
-                            placeholder="Confirm new password"
+                            className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-[#E5E7EB] dark:border-[#27272A] bg-[#F8F9FD] dark:bg-[#18181B] text-xs font-medium text-[#18181B] dark:text-white placeholder-[#A1A1AA] focus:outline-none focus:border-[#18181B] dark:focus:border-white transition-all"
+                            placeholder="Re-enter new password"
                           />
                           {confirmPassword && (
                             <span className="absolute right-3.5 top-1/2 -translate-y-1/2">
-                              {confirmPassword === newPassword ? <Check className="h-4 w-4 text-emerald-400" /> : <XCircle className="h-4 w-4 text-red-400" />}
+                              {confirmPassword === newPassword ? <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> : <XCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" />}
                             </span>
                           )}
                         </div>
                       </div>
 
-                      <div className="pt-3">
-                        <motion.button
-                          whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
+                      <div className="pt-2">
+                        <button
+                          type="button"
                           onClick={handleChangePassword} disabled={saving}
-                          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-medium text-sm shadow-lg shadow-amber-500/25 hover:shadow-amber-500/40 transition-shadow disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#18181B] hover:bg-black dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-[#18181B] text-xs font-semibold shadow-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          <KeyRound className="h-4 w-4" />
-                          {saving ? 'Updating...' : 'Update Password'}
-                        </motion.button>
+                          <KeyRound className="h-3.5 w-3.5" />
+                          <span>{saving ? 'Updating...' : 'Update Password'}</span>
+                        </button>
                       </div>
                     </div>
                   </GlassCard>
 
                   {/* Session info */}
                   <GlassCard>
-                    <SectionHeading icon={Smartphone} title="Active Sessions" iconColor="text-blue-400" />
-                    <div className="space-y-3">
+                    <SectionHeading icon={Smartphone} title="Active Sessions" subtitle="Devices and browsers currently logged into this account" />
+                    <div className="space-y-2.5">
                       {[
-                        { device: 'Current Browser', location: 'This device', active: true, time: 'Now' },
-                        { device: 'Chrome on macOS', location: 'Last login', active: false, time: '2 hours ago' },
+                        { device: 'Current Browser Session', location: 'This workstation', active: true, time: 'Active now' },
+                        { device: 'macOS Chrome Client', location: 'Authenticated session', active: false, time: '2 hours ago' },
                       ].map((s, i) => (
-                        <div key={i} className="flex items-center justify-between p-4 rounded-xl bg-white/[0.03] border border-white/[0.04]">
+                        <div key={i} className="flex items-center justify-between p-3.5 rounded-xl bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#27272A]">
                           <div className="flex items-center gap-3">
-                            <div className={`w-2 h-2 rounded-full ${s.active ? 'bg-emerald-400 shadow-lg shadow-emerald-500/50' : 'bg-gray-600'}`} />
+                            <div className={`w-2 h-2 rounded-full ${s.active ? 'bg-emerald-500' : 'bg-[#A1A1AA]'}`} />
                             <div>
-                              <p className="text-sm font-medium text-white">{s.device}</p>
-                              <p className="text-xs text-gray-500">{s.location}</p>
+                              <p className="text-xs font-semibold text-[#18181B] dark:text-white">{s.device}</p>
+                              <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA]">{s.location}</p>
                             </div>
                           </div>
-                          <span className="text-xs text-gray-500">{s.time}</span>
+                          <span className="text-[11px] font-mono text-[#71717A] dark:text-[#A1A1AA]">{s.time}</span>
                         </div>
                       ))}
                     </div>
                   </GlassCard>
 
-                  {/* Danger */}
+                  {/* Danger Zone */}
                   <GlassCard danger>
-                    <SectionHeading icon={AlertTriangle} title="Danger Zone" subtitle="Irreversible actions" iconColor="text-red-400" />
-                    <p className="text-sm text-gray-400 mb-4">Once you delete your account, there is no going back. All data will be permanently removed.</p>
+                    <SectionHeading icon={AlertTriangle} title="Danger Zone" subtitle="Irreversible account actions" />
+                    <p className="text-xs text-[#71717A] dark:text-[#A1A1AA] mb-4 leading-relaxed">
+                      Deleting your account will permanently delete your candidate pipelines, requisitions, and scoring evaluations. This action cannot be undone.
+                    </p>
                     {!showDeleteConfirm ? (
-                      <motion.button
-                        whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
+                      <button
+                        type="button"
                         onClick={() => setShowDeleteConfirm(true)}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-red-500/30 text-red-400 text-sm font-medium hover:bg-red-500/10 transition-colors"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-rose-300 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
                       >
-                        <Trash2 className="h-4 w-4" />
-                        Delete Account
-                      </motion.button>
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Delete Account</span>
+                      </button>
                     ) : (
-                      <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="space-y-4">
-                        <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20">
-                          <p className="text-sm text-red-400 font-medium flex items-center gap-2">
+                      <div className="space-y-3 pt-2">
+                        <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/60 dark:border-rose-900/40">
+                          <p className="text-xs text-rose-800 dark:text-rose-300 font-semibold flex items-center gap-2">
                             <AlertTriangle className="h-4 w-4" />
-                            Are you sure? This action cannot be undone.
+                            Please confirm your password to permanently delete this account.
                           </p>
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-300 mb-2">Enter your password to confirm</label>
+                          <label className="block text-xs font-semibold uppercase tracking-wider text-[#71717A] dark:text-[#A1A1AA] mb-1.5">Enter Password to Confirm</label>
                           <div className="relative group">
-                            <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
+                            <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A1A1AA]" />
                             <input
                               type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)}
-                              className="w-full pl-11 pr-4 py-3 rounded-xl border border-red-500/30 bg-white/[0.03] text-white placeholder-gray-500 focus:border-red-500/50 focus:ring-1 focus:ring-red-500/20 focus:outline-none transition-all"
+                              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-rose-300 dark:border-rose-900 bg-white dark:bg-[#18181B] text-xs font-medium text-[#18181B] dark:text-white placeholder-[#A1A1AA] focus:outline-none focus:border-rose-500 transition-all"
                               placeholder="Your current password"
                             />
                           </div>
                         </div>
-                        <div className="flex gap-3">
-                          <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={handleDeleteAccount}
+                        <div className="flex gap-2.5 pt-1">
+                          <button
+                            type="button"
+                            onClick={handleDeleteAccount}
                             disabled={!deletePassword}
-                            className="px-5 py-2.5 rounded-xl bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-                            Yes, Delete My Account
-                          </motion.button>
-                          <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => { setShowDeleteConfirm(false); setDeletePassword(''); }}
-                            className="px-5 py-2.5 rounded-xl border border-white/[0.08] text-gray-300 text-sm font-medium hover:bg-white/[0.04] transition-colors">
+                            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            Permanently Delete
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { setShowDeleteConfirm(false); setDeletePassword(''); }}
+                            className="px-4 py-2 rounded-xl border border-[#E5E7EB] dark:border-[#27272A] text-[#18181B] dark:text-white text-xs font-semibold hover:bg-[#F4F4F5] dark:hover:bg-[#1C1D26] transition-colors"
+                          >
                             Cancel
-                          </motion.button>
+                          </button>
                         </div>
-                      </motion.div>
+                      </div>
                     )}
                   </GlassCard>
                 </motion.div>
@@ -591,45 +595,40 @@ function ProfileContent() {
 
               {/* ═══════ PREFERENCES TAB ═══════ */}
               {activeTab === 'preferences' && (
-                <motion.div key="preferences" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} className="space-y-6">
+                <motion.div key="preferences" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="space-y-6">
 
                   {/* Appearance */}
                   <GlassCard>
-                    <SectionHeading icon={Palette} title="Appearance" subtitle="Customize how HireQ looks" iconColor="text-purple-400" />
-                    <div className="flex items-center justify-between p-4 rounded-xl bg-white/[0.03] border border-white/[0.04]">
-                      <div className="flex items-center gap-4">
-                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${theme === 'dark' ? 'bg-indigo-500/15 text-indigo-400' : 'bg-amber-500/15 text-amber-400'}`}>
-                          {theme === 'dark' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
+                    <SectionHeading icon={Palette} title="Appearance & Theme" subtitle="Toggle light or dark architectural workspace mode" />
+                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#27272A]">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-white dark:bg-[#27272A] border border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-center text-[#18181B] dark:text-white">
+                          {theme === 'dark' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
                         </div>
                         <div>
-                          <p className="text-sm font-medium text-white">Dark Mode</p>
-                          <p className="text-xs text-gray-500">{theme === 'dark' ? 'Dark theme active' : 'Light theme active'}</p>
+                          <p className="text-xs font-semibold text-[#18181B] dark:text-white">Dark Mode</p>
+                          <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA]">{theme === 'dark' ? 'Obsidian palette active' : 'Paper light palette active'}</p>
                         </div>
                       </div>
-                      <Toggle enabled={theme === 'dark'} onChange={toggleTheme} accentColor="purple" />
+                      <Toggle enabled={theme === 'dark'} onChange={toggleTheme} />
                     </div>
                   </GlassCard>
 
-                  {/* Notifications — moved to dedicated Notifications tab */}
-
                   {/* Data & Privacy */}
                   <GlassCard>
-                    <SectionHeading icon={Download} title="Data & Privacy" subtitle="Manage your data" iconColor="text-emerald-400" />
-                    <p className="text-sm text-gray-400 mb-4">
-                      Download a copy of all your data including uploaded resumes, job descriptions, and screening results.
+                    <SectionHeading icon={Download} title="Data Governance & Export" subtitle="Export structured workspace records and logs" />
+                    <p className="text-xs text-[#71717A] dark:text-[#A1A1AA] mb-4 leading-relaxed">
+                      Download a structured JSON archive containing your requisitions, candidate profile records, and evaluation results.
                     </p>
-                    <div className="flex items-center gap-4">
-                      <motion.button
-                        whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
                         onClick={handleExportData}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-emerald-500/30 text-emerald-400 text-sm font-medium hover:bg-emerald-500/10 transition-colors"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[#E5E7EB] dark:border-[#27272A] bg-white dark:bg-[#18181B] text-[#18181B] dark:text-white text-xs font-semibold hover:border-[#18181B] dark:hover:border-white transition-all"
                       >
-                        <Download className="h-4 w-4" />
-                        Export My Data
-                      </motion.button>
-                    </div>
-                    <div className="mt-4 p-3 rounded-lg bg-white/[0.02] border border-white/[0.04]">
-                      <p className="text-xs text-gray-500 flex items-center gap-2"><Shield className="h-3.5 w-3.5 text-gray-600" /> Your data is encrypted and stored securely. Export includes all personally identifiable information.</p>
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Export Workspace Data (JSON)</span>
+                      </button>
                     </div>
                   </GlassCard>
                 </motion.div>
@@ -637,90 +636,60 @@ function ProfileContent() {
 
               {/* ═══════ ACTIVITY TAB ═══════ */}
               {activeTab === 'activity' && (
-                <motion.div key="activity" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} className="space-y-6">
+                <motion.div key="activity" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="space-y-6">
 
                   {/* Stats */}
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                     {[
-                      { label: 'Candidates', value: resumes.length, icon: User, gradient: 'from-cyan-500 to-blue-600', shadow: 'shadow-cyan-500/20' },
-                      { label: 'Top Matches', value: resumes.filter(r => r.score >= 75).length, icon: CheckCircle2, gradient: 'from-emerald-500 to-teal-600', shadow: 'shadow-emerald-500/20' },
-                      { label: 'Avg Score', value: `${resumes.length > 0 ? Math.round(resumes.reduce((a, b) => a + b.score, 0) / resumes.length) : 0}%`, icon: Zap, gradient: 'from-amber-500 to-orange-600', shadow: 'shadow-amber-500/20' },
-                      { label: 'Unique Skills', value: new Set(resumes.flatMap(r => r.skills)).size, icon: Globe, gradient: 'from-purple-500 to-pink-600', shadow: 'shadow-purple-500/20' },
+                      { label: 'Total Ingested', value: resumes.length, icon: User },
+                      { label: 'Strong Fit', value: resumes.filter(r => r.score >= 75).length, icon: CheckCircle2 },
+                      { label: 'Avg Similarity', value: `${resumes.length > 0 ? Math.round(resumes.reduce((a, b) => a + b.score, 0) / resumes.length) : 0}%`, icon: Zap },
+                      { label: 'Unique Competencies', value: new Set(resumes.flatMap(r => r.skills)).size, icon: Globe },
                     ].map((stat) => (
-                      <motion.div key={stat.label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
-                        className="rounded-2xl backdrop-blur-xl bg-white/[0.03] border border-white/[0.06] p-5 group hover:bg-white/[0.05] transition-colors"
+                      <div
+                        key={stat.label}
+                        className="rounded-2xl bg-white dark:bg-[#12131A] border border-[#E5E7EB] dark:border-[#27272A] p-4 shadow-xs"
                       >
-                        <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${stat.gradient} ${stat.shadow} shadow-lg flex items-center justify-center mb-3`}>
-                          <stat.icon className="h-5 w-5 text-white" />
+                        <div className="w-8 h-8 rounded-lg bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-center text-[#18181B] dark:text-white mb-2.5">
+                          <stat.icon className="h-4 w-4" />
                         </div>
-                        <p className="text-2xl font-bold text-white">{stat.value}</p>
-                        <p className="text-xs text-gray-500 mt-0.5">{stat.label}</p>
-                      </motion.div>
+                        <p className="text-xl font-mono font-bold text-[#18181B] dark:text-white">{stat.value}</p>
+                        <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA] mt-0.5">{stat.label}</p>
+                      </div>
                     ))}
                   </div>
 
                   {/* Recent Activity — Timeline */}
                   <GlassCard>
-                    <SectionHeading icon={History} title="Recent Activity" subtitle={`${resumes.length} candidates processed`} iconColor="text-emerald-400" />
+                    <SectionHeading icon={History} title="Candidate Processing History" subtitle={`${resumes.length} total profiles evaluated`} />
 
                     {resumes.length > 0 ? (
-                      <div className="relative">
-                        {/* Timeline line */}
-                        <div className="absolute left-5 top-0 bottom-0 w-px bg-gradient-to-b from-cyan-500/40 via-purple-500/20 to-transparent" />
-
-                        <div className="space-y-4">
-                          {resumes.slice(0, 6).map((resume, index) => (
-                            <motion.div
-                              key={resume.id}
-                              initial={{ opacity: 0, x: -10 }}
-                              animate={{ opacity: 1, x: 0 }}
-                              transition={{ delay: index * 0.05 }}
-                              className="relative flex items-start gap-4 pl-10"
-                            >
-                              {/* Dot */}
-                              <div className={`absolute left-[14px] top-4 w-2.5 h-2.5 rounded-full border-2 border-[#0f1629] z-10 ${resume.score >= 75 ? 'bg-emerald-400' : resume.score >= 60 ? 'bg-cyan-400' : resume.score >= 45 ? 'bg-amber-400' : 'bg-red-400'
-                                }`} />
-
-                              <div className="flex-1 p-4 rounded-xl bg-white/[0.03] border border-white/[0.04] hover:bg-white/[0.05] transition-colors">
-                                <div className="flex items-center justify-between">
-                                  <div className="flex items-center gap-3">
-                                    <div className="w-8 h-8 rounded-lg bg-white/[0.06] flex items-center justify-center">
-                                      <FileText className="h-4 w-4 text-gray-400" />
-                                    </div>
-                                    <div>
-                                      <p className="text-sm font-medium text-white">{resume.name}</p>
-                                      <p className="text-xs text-gray-500">{resume.email}</p>
-                                    </div>
-                                  </div>
-                                  <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${resume.score >= 75
-                                      ? 'bg-emerald-500/15 text-emerald-400'
-                                      : resume.score >= 60
-                                        ? 'bg-cyan-500/15 text-cyan-400'
-                                        : resume.score >= 45
-                                          ? 'bg-amber-500/15 text-amber-400'
-                                          : 'bg-red-500/15 text-red-400'
-                                    }`}>
-                                    {resume.score}%
-                                  </span>
-                                </div>
+                      <div className="space-y-2.5">
+                        {resumes.slice(0, 6).map((resume) => (
+                          <div
+                            key={resume.id}
+                            className="flex items-center justify-between p-3.5 rounded-xl bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#27272A]"
+                          >
+                            <div className="flex items-center gap-3 min-w-0 pr-3">
+                              <div className="w-8 h-8 rounded-lg bg-white dark:bg-[#27272A] border border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-center text-[#18181B] dark:text-white flex-shrink-0">
+                                <FileText className="h-4 w-4" />
                               </div>
-                            </motion.div>
-                          ))}
-                        </div>
-
-                        {resumes.length > 6 && (
-                          <p className="text-sm text-gray-500 text-center mt-4 pl-10">
-                            And {resumes.length - 6} more candidates…
-                          </p>
-                        )}
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-[#18181B] dark:text-white truncate">{resume.name}</p>
+                                <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA] truncate">{resume.email}</p>
+                              </div>
+                            </div>
+                            <span className="px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold bg-white dark:bg-[#27272A] border border-[#E5E7EB] dark:border-[#3F3F46] text-[#18181B] dark:text-white flex-shrink-0">
+                              {resume.score}%
+                            </span>
+                          </div>
+                        ))}
                       </div>
                     ) : (
-                      <div className="text-center py-12">
-                        <div className="w-16 h-16 rounded-2xl bg-white/[0.04] flex items-center justify-center mx-auto mb-4">
-                          <FileText className="h-8 w-8 text-gray-600" />
-                        </div>
-                        <p className="text-gray-400 font-medium">No recent activity</p>
-                        <p className="text-sm text-gray-600 mt-1">Start by uploading resumes to screen candidates</p>
+                      <div className="text-center py-10">
+                        <FileText className="h-8 w-8 text-[#A1A1AA] mx-auto mb-2" />
+                        <p className="text-xs font-semibold text-[#18181B] dark:text-white">No candidate activity recorded</p>
+                        <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA] mt-0.5">Ingest resumes to populate the evaluation stream</p>
                       </div>
                     )}
                   </GlassCard>
@@ -728,7 +697,7 @@ function ProfileContent() {
               )}
 
             </AnimatePresence>
-          </motion.div>
+          </div>
         </div>
       </div>
     </div>
@@ -738,8 +707,8 @@ function ProfileContent() {
 export default function ProfilePage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center" style={{ background: 'linear-gradient(145deg, #0a0f1e 0%, #111827 50%, #0d1321 100%)' }}>
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-cyan-500" />
+      <div className="min-h-screen bg-[#F8F9FD] dark:bg-[#0C0D12] flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-[#E5E7EB] dark:border-[#27272A] border-t-[#18181B] dark:border-t-white rounded-full animate-spin" />
       </div>
     }>
       <ProfileContent />

@@ -19,6 +19,7 @@ class NotificationType(str, Enum):
     RESUME_SCREENED = "resume_screened"
     INTERVIEW_COMPLETED = "interview_completed"
     GENERAL = "general"
+    JOB_ALERT_MATCH = "job_alert_match"
 
 
 class Notification(Document):

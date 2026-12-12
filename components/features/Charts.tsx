@@ -19,9 +19,11 @@ function useDarkMode() {
 
 function EmptyChartState({ icon: Icon, message }: { icon: React.ElementType; message: string }) {
   return (
-    <div className="flex flex-col items-center justify-center h-[300px] text-gray-400 dark:text-gray-500 gap-3">
-      <Icon className="h-12 w-12 opacity-40" />
-      <p className="text-sm font-medium">{message}</p>
+    <div className="flex flex-col items-center justify-center h-[280px] text-[#787570] dark:text-[#9F9F9F] gap-2.5">
+      <div className="w-10 h-10 rounded-xl bg-[#EDEAE5] dark:bg-[#2F2F31] border border-[#EBE8E1] dark:border-[#363636] flex items-center justify-center text-[#787570] dark:text-[#9F9F9F]">
+        <Icon className="h-5 w-5 opacity-60" />
+      </div>
+      <p className="text-xs font-medium">{message}</p>
     </div>
   );
 }
@@ -32,29 +34,37 @@ interface SkillsChartProps {
 
 export function SkillsDistributionChart({ data }: SkillsChartProps) {
   const isDark = useDarkMode();
-  const COLORS = ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#ef4444', '#6366f1'];
 
   if (!data || data.length === 0) {
-    return <EmptyChartState icon={BarChart3} message="No skills data available" />;
+    return <EmptyChartState icon={BarChart3} message="No skills telemetry available" />;
   }
 
   return (
-    <ResponsiveContainer width="100%" height={300}>
+    <ResponsiveContainer width="100%" height={280}>
       <BarChart data={data}>
-        <CartesianGrid strokeDasharray="3 3" opacity={0.3} stroke={isDark ? '#374151' : '#e5e7eb'} />
-        <XAxis dataKey="skill" tick={{ fill: isDark ? '#9ca3af' : '#6b7280', fontSize: 12 }} axisLine={{ stroke: isDark ? '#4b5563' : '#e5e7eb' }} />
-        <YAxis tick={{ fill: isDark ? '#9ca3af' : '#6b7280', fontSize: 12 }} axisLine={{ stroke: isDark ? '#4b5563' : '#e5e7eb' }} />
+        <CartesianGrid strokeDasharray="3 3" opacity={0.4} stroke={isDark ? '#2C2C2E' : '#EBE8E1'} />
+        <XAxis 
+          dataKey="skill" 
+          tick={{ fill: isDark ? '#9F9F9F' : '#787570', fontSize: 11, fontFamily: 'monospace' }} 
+          axisLine={{ stroke: isDark ? '#363636' : '#EBE8E1' }} 
+        />
+        <YAxis 
+          tick={{ fill: isDark ? '#9F9F9F' : '#787570', fontSize: 11, fontFamily: 'monospace' }} 
+          axisLine={{ stroke: isDark ? '#363636' : '#EBE8E1' }} 
+        />
         <Tooltip
           contentStyle={{
-            backgroundColor: isDark ? 'rgba(31, 41, 55, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-            border: `1px solid ${isDark ? '#4b5563' : '#e5e7eb'}`,
+            backgroundColor: isDark ? '#262626' : '#FCFBF9',
+            border: `1px solid ${isDark ? '#363636' : '#EBE8E1'}`,
             borderRadius: '12px',
-            color: isDark ? '#f3f4f6' : '#111827',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+            color: isDark ? '#EDEDED' : '#1A1915',
+            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)',
+            fontSize: '12px',
+            fontFamily: 'monospace',
           }}
         />
-        <Legend wrapperStyle={{ color: isDark ? '#d1d5db' : '#374151' }} />
-        <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+        <Legend wrapperStyle={{ color: isDark ? '#9F9F9F' : '#787570', fontSize: '11px' }} />
+        <Bar dataKey="count" fill={isDark ? '#EDEDED' : '#18181B'} radius={[4, 4, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -66,34 +76,24 @@ interface ScoreDistributionProps {
 
 export function ScoreDistributionChart({ data }: ScoreDistributionProps) {
   const isDark = useDarkMode();
-  // Define colors for each range (in order: 0-44, 45-59, 60-74, 75-100)
-  const COLORS = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6'];
   
-  // Filter out zero values to avoid overlapping labels
+  const COLORS = ['#E11D48', '#D97706', isDark ? '#A1A1AA' : '#52525B', '#059669'];
+  
   const filteredData = data.filter(item => item.count > 0);
   
-  // Create a color map based on range
   const colorMap: { [key: string]: string } = {
-    '0-44': '#ef4444',
-    '45-59': '#f59e0b', 
-    '60-74': '#10b981',
-    '75-100': '#3b82f6'
+    '0-44': '#E11D48',
+    '45-59': '#D97706', 
+    '60-74': isDark ? '#A1A1AA' : '#52525B',
+    '75-100': '#059669'
   };
 
-  // Calculate total for percentage
   const total = data.reduce((sum, item) => sum + item.count, 0);
 
-  // Custom label renderer that positions labels outside the pie
-  const renderCustomLabel = ({ cx, cy, midAngle, outerRadius, range, count }: {
-    cx: number;
-    cy: number;
-    midAngle: number;
-    outerRadius: number;
-    range: string;
-    count: number;
-  }) => {
+  const renderCustomLabel = (props: any) => {
+    const { cx = 0, cy = 0, midAngle = 0, outerRadius = 0, range = '', count = 0 } = props;
     const RADIAN = Math.PI / 180;
-    const radius = outerRadius + 30;
+    const radius = outerRadius + 26;
     const x = cx + radius * Math.cos(-midAngle * RADIAN);
     const y = cy + radius * Math.sin(-midAngle * RADIAN);
     const percent = total > 0 ? ((count / total) * 100).toFixed(0) : 0;
@@ -102,10 +102,11 @@ export function ScoreDistributionChart({ data }: ScoreDistributionProps) {
       <text
         x={x}
         y={y}
-        fill={isDark ? '#d1d5db' : (colorMap[range] || '#666')}
+        fill={isDark ? '#E4E4E7' : (colorMap[range] || '#18181B')}
         textAnchor={x > cx ? 'start' : 'end'}
         dominantBaseline="central"
-        fontSize={14}
+        fontSize={11}
+        fontFamily="monospace"
         fontWeight={600}
       >
         {`${range}: ${percent}%`}
@@ -113,13 +114,12 @@ export function ScoreDistributionChart({ data }: ScoreDistributionProps) {
     );
   };
 
-  // If no data has counts, show a message
   if (filteredData.length === 0) {
-    return <EmptyChartState icon={PieChartIcon} message="No score data available" />;
+    return <EmptyChartState icon={PieChartIcon} message="No distribution metrics available" />;
   }
 
   return (
-    <ResponsiveContainer width="100%" height={300}>
+    <ResponsiveContainer width="100%" height={280}>
       <PieChart>
         <Pie
           data={filteredData}
@@ -127,8 +127,8 @@ export function ScoreDistributionChart({ data }: ScoreDistributionProps) {
           cy="50%"
           labelLine={true}
           label={renderCustomLabel}
-          outerRadius={80}
-          fill="#8884d8"
+          outerRadius={75}
+          fill="#18181B"
           dataKey="count"
           nameKey="range"
         >
@@ -137,16 +137,19 @@ export function ScoreDistributionChart({ data }: ScoreDistributionProps) {
           ))}
         </Pie>
         <Tooltip 
-          formatter={(value: number) => {
-            const percent = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-            return [`${value} candidates (${percent}%)`, 'Count'];
+          formatter={(value: any) => {
+            const numVal = typeof value === 'number' ? value : Number(value) || 0;
+            const percent = total > 0 ? ((numVal / total) * 100).toFixed(1) : 0;
+            return [`${numVal} candidates (${percent}%)`, 'Count'];
           }}
           contentStyle={{
-            backgroundColor: isDark ? 'rgba(31, 41, 55, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-            border: `1px solid ${isDark ? '#4b5563' : '#e5e7eb'}`,
+            backgroundColor: isDark ? '#262626' : '#FCFBF9',
+            border: `1px solid ${isDark ? '#363636' : '#EBE8E1'}`,
             borderRadius: '12px',
-            color: isDark ? '#f3f4f6' : '#111827',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+            color: isDark ? '#EDEDED' : '#1A1915',
+            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)',
+            fontSize: '12px',
+            fontFamily: 'monospace',
           }}
         />
         <Legend 
@@ -155,7 +158,7 @@ export function ScoreDistributionChart({ data }: ScoreDistributionProps) {
             const percent = total > 0 && item ? ((item.count / total) * 100).toFixed(0) : 0;
             return `${value}: ${percent}%`;
           }}
-          wrapperStyle={{ color: isDark ? '#d1d5db' : '#374151' }}
+          wrapperStyle={{ color: isDark ? '#9F9F9F' : '#787570', fontSize: '11px', fontFamily: 'monospace' }}
         />
       </PieChart>
     </ResponsiveContainer>
@@ -170,47 +173,48 @@ export function PerformanceTrendChart({ data }: PerformanceTrendProps) {
   const isDark = useDarkMode();
 
   if (!data || data.length === 0) {
-    return <EmptyChartState icon={TrendingUp} message="No performance data available" />;
+    return <EmptyChartState icon={TrendingUp} message="No trend telemetry available" />;
   }
 
-  // Gradient colors based on score
   const getBarColor = (score: number) => {
-    if (score >= 75) return '#10b981'; // green
-    if (score >= 60) return '#3b82f6'; // blue
-    if (score >= 45) return '#f59e0b'; // amber
-    return '#ef4444'; // red
+    if (score >= 75) return '#059669'; // muted emerald
+    if (score >= 60) return isDark ? '#EDEDED' : '#1A1915'; // graphite / white
+    if (score >= 45) return '#D97706'; // amber
+    return '#E11D48'; // rose
   };
 
   return (
-    <ResponsiveContainer width="100%" height={300}>
+    <ResponsiveContainer width="100%" height={280}>
       <BarChart data={data} barCategoryGap="20%">
-        <CartesianGrid strokeDasharray="3 3" opacity={0.3} stroke={isDark ? '#374151' : '#e5e7eb'} />
+        <CartesianGrid strokeDasharray="3 3" opacity={0.4} stroke={isDark ? '#2C2C2E' : '#EBE8E1'} />
         <XAxis 
           dataKey="name" 
-          tick={{ fill: isDark ? '#9ca3af' : '#6b7280', fontSize: 12 }}
-          axisLine={{ stroke: isDark ? '#4b5563' : '#e5e7eb' }}
+          tick={{ fill: isDark ? '#9F9F9F' : '#787570', fontSize: 11, fontFamily: 'monospace' }}
+          axisLine={{ stroke: isDark ? '#363636' : '#EBE8E1' }}
         />
         <YAxis 
           domain={[0, 100]}
-          tick={{ fill: isDark ? '#9ca3af' : '#6b7280', fontSize: 12 }}
-          axisLine={{ stroke: isDark ? '#4b5563' : '#e5e7eb' }}
+          tick={{ fill: isDark ? '#9F9F9F' : '#787570', fontSize: 11, fontFamily: 'monospace' }}
+          axisLine={{ stroke: isDark ? '#363636' : '#EBE8E1' }}
         />
         <Tooltip 
-          formatter={(value: number) => [`${value}%`, 'Score']}
+          formatter={(value: any) => [`${value}%`, 'Match Score']}
           contentStyle={{ 
-            backgroundColor: isDark ? 'rgba(31, 41, 55, 0.95)' : 'rgba(255, 255, 255, 0.95)', 
-            border: `1px solid ${isDark ? '#4b5563' : '#e5e7eb'}`,
+            backgroundColor: isDark ? '#262626' : '#FCFBF9', 
+            border: `1px solid ${isDark ? '#363636' : '#EBE8E1'}`,
             borderRadius: '12px',
-            color: isDark ? '#f3f4f6' : '#111827',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+            color: isDark ? '#EDEDED' : '#1A1915',
+            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)',
+            fontSize: '12px',
+            fontFamily: 'monospace',
           }}
         />
-        <Legend wrapperStyle={{ color: isDark ? '#d1d5db' : '#374151' }} />
+        <Legend wrapperStyle={{ color: isDark ? '#9F9F9F' : '#787570', fontSize: '11px', fontFamily: 'monospace' }} />
         <Bar 
           dataKey="score" 
           name="Match Score"
-          radius={[8, 8, 0, 0]}
-          fill="#3b82f6"
+          radius={[4, 4, 0, 0]}
+          fill={isDark ? '#EDEDED' : '#1A1915'}
         >
           {data.map((entry, index) => (
             <Cell key={`cell-${index}`} fill={getBarColor(entry.score)} />
@@ -220,4 +224,3 @@ export function PerformanceTrendChart({ data }: PerformanceTrendProps) {
     </ResponsiveContainer>
   );
 }
-

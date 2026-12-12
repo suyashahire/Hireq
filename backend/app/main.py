@@ -5,6 +5,7 @@ HireQ - AI-Powered Recruitment Platform - Main FastAPI Application
 import logging
 import logging.config
 import time
+import asyncio
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -92,12 +93,7 @@ async def lifespan(app: FastAPI):
         await sentiment_service._initialize()
         logger.info("Sentiment analysis model loaded")
         
-        # Initialize RAG and Chatbot services
-        from app.services.rag import get_rag_service
         from app.services.chatbot import get_chatbot_service
-        
-        rag_service = get_rag_service()
-        await rag_service._initialize()
         
         chatbot_service = get_chatbot_service()
         await chatbot_service._initialize()
@@ -105,10 +101,39 @@ async def lifespan(app: FastAPI):
         logger.info("All ML models pre-loaded successfully")
     except Exception as e:
         logger.warning("Could not pre-load some models: %s — will load on first use", e)
+
+    # Automated background job ingestion & TTL auto-pruning worker ($0 cost, public ATS feeds)
+    sync_task = None
+    try:
+        from app.services.job_ingestion import job_ingestion_service
+
+        async def _periodic_job_sync():
+            # Initial 15s gentle delay so startup completes smoothly
+            await asyncio.sleep(15)
+            while True:
+                try:
+                    logger.info("Running automated external job sync & TTL auto-pruning...")
+                    result = await job_ingestion_service.sync_all_sources(
+                        limit_per_company=80,
+                        track="all",
+                        auto_prune=True,
+                        prune_days=30,
+                    )
+                    logger.info("Automated job sync & pruning finished successfully: %s", result)
+                except Exception as sync_err:
+                    logger.warning("Automated job sync encountered an issue: %s", sync_err)
+                # Staggered sync run every 12 hours (43,200 seconds)
+                await asyncio.sleep(43200)
+
+        sync_task = asyncio.create_task(_periodic_job_sync())
+    except Exception as bg_err:
+        logger.warning("Could not start automated background job sync worker: %s", bg_err)
     
     yield
     
     # Shutdown
+    if sync_task and not sync_task.done():
+        sync_task.cancel()
     await close_mongo_connection()
     logger.info("HireQ API is shutting down")
 
@@ -271,16 +296,6 @@ async def health_check():
             ml_status = "loaded"
     except Exception:
         ml_status = "error"
-
-    # Check RAG service
-    rag_status = "not_loaded"
-    try:
-        from app.services.rag import get_rag_service
-        rs = get_rag_service()
-        if getattr(rs, '_initialized', False):
-            rag_status = "loaded"
-    except Exception:
-        rag_status = "error"
 
     overall = "healthy" if db_status == "connected" and ml_status == "loaded" else "degraded"
 

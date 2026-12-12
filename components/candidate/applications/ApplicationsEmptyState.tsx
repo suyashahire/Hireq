@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { Briefcase, Search, FileText, ArrowRight } from 'lucide-react';
 
 interface ApplicationsEmptyStateProps {
@@ -17,61 +17,48 @@ export default function ApplicationsEmptyState({
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
+      transition={{ duration: 0.2 }}
       className="relative"
     >
-      {/* Subtle gradient border / glow */}
-      <div className="absolute -inset-px rounded-2xl bg-gradient-to-br from-candidate-500/20 via-transparent to-purple-500/20 blur-[1px] pointer-events-none" />
-      <div className="relative rounded-2xl overflow-hidden border border-gray-200/60 dark:border-gray-700/60 bg-white/70 dark:bg-gray-900/70 backdrop-blur-md shadow-sm">
-        <div className="absolute inset-0 bg-gradient-to-b from-candidate-500/5 via-transparent to-purple-500/5 pointer-events-none" />
-        <div className="relative flex flex-col items-center justify-center py-14 px-6 sm:py-16 sm:px-8 text-center max-w-lg mx-auto">
-          <div className="w-16 h-16 rounded-2xl bg-candidate-500/10 dark:bg-candidate-500/20 border border-candidate-500/20 dark:border-candidate-500/30 flex items-center justify-center mb-5">
+      <div className="rounded-2xl border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#262626] shadow-xs overflow-hidden">
+        <div className="flex flex-col items-center justify-center py-14 px-6 text-center max-w-lg mx-auto">
+          <div className="w-12 h-12 rounded-2xl bg-[#F4F4F5] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#363636] flex items-center justify-center text-[#71717A] dark:text-[#9F9F9F] mb-4">
             {hasFilter ? (
-              <Search className="h-8 w-8 text-candidate-500 dark:text-candidate-400" />
+              <Search className="h-5 w-5" />
             ) : (
-              <Briefcase className="h-8 w-8 text-candidate-500 dark:text-candidate-400" />
+              <Briefcase className="h-5 w-5" />
             )}
           </div>
-          <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
+          <h3 className="text-base font-semibold text-[#18181B] dark:text-white mb-1.5">
             {hasFilter ? 'No matching applications' : 'No applications yet'}
           </h3>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-6 leading-relaxed">
+          <p className="text-xs text-[#71717A] dark:text-[#9F9F9F] mb-6 leading-relaxed max-w-sm">
             {hasFilter
-              ? "We couldn't find any applications matching your filters. Try a different status or clear filters to see all."
-              : 'Track the status of your job applications. Start by browsing open roles and applying to positions that match your skills.'}
+              ? 'No applications match your search or filter.'
+              : 'Browse open roles to apply and track your interview progress.'}
           </p>
-          <div className="flex flex-col sm:flex-row items-center gap-3">
+          <div className="flex flex-col sm:flex-row items-center gap-2.5">
             {hasFilter ? (
-              <motion.button
+              <button
                 type="button"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
                 onClick={onClearFilter}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium border border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#18181B] text-[#18181B] dark:text-white hover:bg-[#F4F4F5] dark:hover:bg-[#27272A] transition-colors shadow-xs"
               >
-                Clear filters
-              </motion.button>
+                Reset filters
+              </button>
             ) : (
               <>
                 <Link href="/candidate/jobs">
-                  <motion.span
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium bg-candidate-500 hover:bg-candidate-600 dark:bg-candidate-600 dark:hover:bg-candidate-500 text-white shadow-sm shadow-candidate-500/20 transition-colors"
-                  >
-                    Find matching jobs
-                    <ArrowRight className="h-4 w-4" />
-                  </motion.span>
+                  <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium bg-[#18181B] text-white hover:bg-neutral-800 dark:bg-white dark:text-[#18181B] dark:hover:bg-neutral-100 transition-colors shadow-xs">
+                    Find Jobs
+                    <ArrowRight className="h-3 w-3" />
+                  </span>
                 </Link>
                 <Link href="/candidate/resume">
-                  <motion.span
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-                  >
-                    <FileText className="h-4 w-4" />
-                    Upload resume
-                  </motion.span>
+                  <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium border border-[#E5E7EB] dark:border-[#363636] text-[#18181B] dark:text-white hover:bg-[#F4F4F5] dark:hover:bg-[#27272A] transition-colors shadow-xs">
+                    <FileText className="h-3.5 w-3.5" />
+                    Manage Resume
+                  </span>
                 </Link>
               </>
             )}

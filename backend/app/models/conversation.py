@@ -9,6 +9,9 @@ from datetime import datetime, timezone
 from enum import Enum
 
 
+CHAT_CONTEXT_VERSION = 1
+
+
 class MessageRole(str, Enum):
     """Message sender role."""
     USER = "user"
@@ -34,6 +37,7 @@ class Conversation(Document):
     # Context tracking
     context_type: Optional[str] = None  # "resume", "job", "candidate", "general"
     context_ids: List[str] = Field(default_factory=list)  # Related document IDs
+    context_version: int = 0  # Unversioned conversations predate scoped chat.
     
     # Status
     is_active: bool = Field(default=True)
@@ -75,8 +79,9 @@ class ChatResponse(BaseModel):
     """Schema for chat response."""
     conversation_id: str
     message: str
-    sources: List[Dict[str, Any]] = []  # RAG sources used
+    sources: List[Dict[str, Any]] = Field(default_factory=list)
     title: str = "New Conversation"
+    conversation_reset: bool = False
 
 
 class ConversationSummary(BaseModel):

@@ -1,7 +1,7 @@
 'use client';
 
 import { Send } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 
 interface MessageComposerProps {
   value: string;
@@ -18,7 +18,7 @@ export default function MessageComposer({
   onSubmit,
   isSending,
   disabled = false,
-  placeholder = 'Type a message...',
+  placeholder = 'Type a message to the hiring team...',
 }: MessageComposerProps) {
   const canSend = value.trim().length > 0 && !isSending && !disabled;
 
@@ -34,7 +34,7 @@ export default function MessageComposer({
   return (
     <form
       onSubmit={onSubmit}
-      className="flex-shrink-0 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-3"
+      className="flex-shrink-0 border-t border-[#EBE8E1] dark:border-[#363636] bg-[#FCFBF9] dark:bg-[#262626] p-3"
     >
       <div className="flex items-end gap-2">
         <textarea
@@ -44,22 +44,27 @@ export default function MessageComposer({
           placeholder={placeholder}
           disabled={disabled}
           rows={1}
-          className="flex-1 resize-none rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200/60 dark:border-gray-700/60 px-4 py-2.5 text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-candidate-500/30 focus:border-candidate-500/40 disabled:opacity-50 transition-all max-h-32"
-          style={{ minHeight: '40px' }}
+          className="flex-1 resize-none rounded-xl bg-[#EDEAE5] dark:bg-[#18181B] border border-[#EBE8E1] dark:border-[#363636] px-3.5 py-2 text-xs text-[#1A1915] dark:text-[#EDEDED] placeholder-[#787570] focus:outline-none focus:border-[#1A1915] dark:focus:border-[#FAFAFA] disabled:opacity-50 transition-all max-h-28"
+          style={{ minHeight: '38px' }}
         />
         <motion.button
           type="submit"
           disabled={!canSend}
-          whileHover={canSend ? { scale: 1.05 } : {}}
-          whileTap={canSend ? { scale: 0.95 } : {}}
+          whileHover={canSend ? { scale: 1.02 } : {}}
+          whileTap={canSend ? { scale: 0.98 } : {}}
           className={`p-2.5 rounded-xl transition-all flex-shrink-0 ${
             canSend
-              ? 'bg-candidate-500 hover:bg-candidate-600 text-white shadow-sm shadow-candidate-500/25'
-              : 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-600 cursor-not-allowed'
+              ? 'bg-[#1A1915] text-white hover:bg-black dark:bg-[#FAFAFA] dark:text-[#18181B] dark:hover:bg-white shadow-xs'
+              : 'bg-[#EDEAE5] dark:bg-[#18181B] text-[#787570] dark:text-[#71717A] cursor-not-allowed'
           }`}
+          aria-label="Send message"
         >
-          <Send className="h-4 w-4" />
+          <Send className="h-3.5 w-3.5" />
         </motion.button>
+      </div>
+      <div className="flex items-center justify-between mt-2 px-1 text-[10px] text-[#787570] dark:text-[#71717A] font-mono">
+        <span>Press Enter to send</span>
+        <span>Shift+Enter for new line</span>
       </div>
     </form>
   );

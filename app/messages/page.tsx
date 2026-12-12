@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback, Suspense } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useRealtimeUpdates, RealtimeEvent } from "@/hooks/useRealtimeUpdates";
@@ -87,18 +87,18 @@ function ConversationItem({
   return (
     <motion.div
       onClick={onClick}
-      className={`group relative flex items-start gap-3 p-3 mx-2 rounded-lg cursor-pointer transition-all duration-150 ${
+      className={`group relative flex items-start gap-3 p-3 mx-2 rounded-xl cursor-pointer transition-all ${
         isSelected
-          ? "bg-primary-50 dark:bg-primary-950/30 border border-primary-200/60 dark:border-primary-800/40"
-          : "hover:bg-gray-50 dark:hover:bg-gray-800/50 border border-transparent"
+          ? "bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] shadow-xs"
+          : "hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] text-[#18181B] dark:text-white border border-transparent"
       }`}
     >
       {/* Letter Avatar */}
       <div
-        className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold ${
+        className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-xs font-bold ${
           isSelected
-            ? "bg-primary-500/15 text-primary-600 dark:text-primary-400 border border-primary-500/25"
-            : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border border-gray-200/60 dark:border-gray-700/60"
+            ? "bg-white/20 dark:bg-[#18181B]/20 text-white dark:text-[#18181B]"
+            : "bg-[#F8F9FD] dark:bg-[#18181B] text-[#18181B] dark:text-white border border-[#E5E7EB] dark:border-[#27272A]"
         }`}
       >
         {displayName.charAt(0).toUpperCase()}
@@ -108,38 +108,50 @@ function ConversationItem({
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between gap-2">
           <span
-            className={`text-sm truncate ${
-              hasUnread
-                ? "font-semibold text-gray-900 dark:text-white"
-                : "font-medium text-gray-700 dark:text-gray-300"
+            className={`text-xs truncate ${
+              isSelected
+                ? "font-bold text-white dark:text-[#18181B]"
+                : hasUnread
+                  ? "font-bold text-[#18181B] dark:text-white"
+                  : "font-medium text-[#18181B] dark:text-white"
             }`}
           >
             {displayName}
           </span>
-          <span className="text-[11px] text-gray-400 dark:text-gray-500 flex-shrink-0">
+          <span className={`text-[10px] font-mono flex-shrink-0 ${
+            isSelected ? "text-white/70 dark:text-[#18181B]/70" : "text-[#71717A] dark:text-[#A1A1AA]"
+          }`}>
             {formatTime(conversation.last_message_at)}
           </span>
         </div>
 
         {conversation.job_title && (
-          <p className="text-[11px] text-gray-400 dark:text-gray-500 truncate flex items-center gap-1 mt-0.5">
+          <p className={`text-[11px] truncate flex items-center gap-1 mt-0.5 ${
+            isSelected ? "text-white/70 dark:text-[#18181B]/70" : "text-[#71717A] dark:text-[#A1A1AA]"
+          }`}>
             <Briefcase className="h-2.5 w-2.5 flex-shrink-0" />
-            {conversation.job_title}
+            <span>{conversation.job_title}</span>
           </p>
         )}
 
-        <div className="flex items-center justify-between mt-0.5">
+        <div className="flex items-center justify-between mt-1">
           <p
-            className={`text-xs truncate ${
-              hasUnread
-                ? "text-gray-700 dark:text-gray-300 font-medium"
-                : "text-gray-500 dark:text-gray-400"
+            className={`text-[11px] truncate ${
+              isSelected
+                ? "text-white/80 dark:text-[#18181B]/80"
+                : hasUnread
+                  ? "text-[#18181B] dark:text-white font-medium"
+                  : "text-[#71717A] dark:text-[#A1A1AA]"
             }`}
           >
             {conversation.last_message_preview || "No messages yet"}
           </p>
           {hasUnread && (
-            <span className="px-1.5 py-0.5 bg-primary-500 text-white text-[10px] font-bold rounded-full min-w-[18px] text-center flex-shrink-0 ml-2">
+            <span className={`px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-full min-w-[18px] text-center flex-shrink-0 ml-2 ${
+              isSelected
+                ? "bg-white text-[#18181B] dark:bg-[#18181B] dark:text-white"
+                : "bg-[#18181B] dark:bg-white text-white dark:text-[#18181B]"
+            }`}>
               {conversation.unread_count_hr}
             </span>
           )}
@@ -149,10 +161,14 @@ function ConversationItem({
       {/* Delete on hover */}
       <button
         onClick={onDelete}
-        className="absolute bottom-2 right-2 p-1.5 rounded-md opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all"
+        className={`absolute bottom-2 right-2 p-1 rounded-md opacity-0 group-hover:opacity-100 transition-all ${
+          isSelected
+            ? "text-white/60 hover:text-white hover:bg-white/20"
+            : "text-[#A1A1AA] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+        }`}
         title="Delete conversation"
       >
-        <Trash2 className="h-3.5 w-3.5" />
+        <Trash2 className="h-3 w-3" />
       </button>
     </motion.div>
   );
@@ -172,25 +188,25 @@ function MessageBubble({
 }: MessageBubbleProps) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2 }}
+      transition={{ duration: 0.15 }}
       className={`flex ${isOwn ? "justify-end" : "justify-start"}`}
     >
       <div
-        className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
+        className={`max-w-[75%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed ${
           isOwn
-            ? "bg-primary-500 text-white rounded-br-md"
-            : "bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-200/60 dark:border-gray-700/60 rounded-bl-md"
+            ? "bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] rounded-br-sm shadow-xs"
+            : "bg-white dark:bg-[#18181B] text-[#18181B] dark:text-white border border-[#E5E7EB] dark:border-[#27272A] rounded-bl-sm shadow-xs"
         }`}
       >
         <p className="whitespace-pre-wrap break-words">{message.content}</p>
         <div
-          className={`flex items-center justify-end gap-1 mt-1 ${
-            isOwn ? "text-white/60" : "text-gray-400 dark:text-gray-500"
+          className={`flex items-center justify-end gap-1 mt-1 font-mono text-[10px] ${
+            isOwn ? "text-white/60 dark:text-[#18181B]/60" : "text-[#71717A] dark:text-[#A1A1AA]"
           }`}
         >
-          <span className="text-[10px]">{formatTime(message.sent_at)}</span>
+          <span>{formatTime(message.sent_at)}</span>
           {isOwn &&
             (message.read_at ? (
               <CheckCheck className="h-3 w-3" />
@@ -222,10 +238,10 @@ function MessageComposer({
   const canSend = value.trim().length > 0 && !isSending && !disabled;
 
   return (
-    <div className="flex-shrink-0 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-3">
+    <div className="flex-shrink-0 border-t border-[#E5E7EB] dark:border-[#27272A] bg-white dark:bg-[#12131A] p-3">
       {disabled ? (
-        <div className="flex items-center justify-center py-3 text-sm text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 rounded-xl">
-          <Mail className="h-4 w-4 mr-2" />
+        <div className="flex items-center justify-center py-2.5 text-xs text-[#71717A] dark:text-[#A1A1AA] bg-[#F8F9FD] dark:bg-[#18181B] rounded-xl border border-[#E5E7EB] dark:border-[#27272A]">
+          <Mail className="h-3.5 w-3.5 mr-2" />
           Messaging is currently unavailable
         </div>
       ) : (
@@ -233,10 +249,10 @@ function MessageComposer({
           <textarea
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder="Type your message..."
+            placeholder="Type a message to the candidate..."
             rows={1}
-            className="flex-1 resize-none rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200/60 dark:border-gray-700/60 px-4 py-2.5 text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500/40 transition-all max-h-32"
-            style={{ minHeight: "40px" }}
+            className="flex-1 resize-none rounded-xl bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#27272A] px-3.5 py-2 text-xs text-[#18181B] dark:text-white placeholder-[#A1A1AA] focus:outline-none focus:border-[#18181B] dark:focus:border-white transition-all max-h-32"
+            style={{ minHeight: "38px" }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
@@ -244,23 +260,21 @@ function MessageComposer({
               }
             }}
           />
-          <motion.button
+          <button
             type="submit"
             disabled={!canSend}
-            whileHover={canSend ? { scale: 1.05 } : {}}
-            whileTap={canSend ? { scale: 0.95 } : {}}
-            className={`p-2.5 rounded-xl transition-all flex-shrink-0 ${
+            className={`p-2 rounded-xl transition-all flex-shrink-0 ${
               canSend
-                ? "bg-primary-500 hover:bg-primary-600 text-white shadow-sm shadow-primary-500/25"
-                : "bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-600 cursor-not-allowed"
+                ? "bg-[#18181B] hover:bg-black dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-[#18181B] shadow-xs"
+                : "bg-[#F4F4F5] dark:bg-[#27272A] text-[#A1A1AA] cursor-not-allowed"
             }`}
           >
             {isSending ? (
-              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <div className="w-4 h-4 border-2 border-white dark:border-[#18181B] border-t-transparent rounded-full animate-spin" />
             ) : (
               <Send className="h-4 w-4" />
             )}
-          </motion.button>
+          </button>
         </form>
       )}
     </div>
@@ -271,26 +285,21 @@ function MessageComposer({
 function EmptyState() {
   return (
     <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-      <div className="w-16 h-16 rounded-2xl bg-primary-500/10 dark:bg-primary-500/15 border border-primary-500/20 flex items-center justify-center mb-5">
-        <MessageSquare className="h-8 w-8 text-primary-500/60" />
+      <div className="w-12 h-12 rounded-xl bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-center mb-3 text-[#18181B] dark:text-white shadow-xs">
+        <MessageSquare className="h-5 w-5" />
       </div>
-      <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-        Candidate Messages
+      <h3 className="text-sm font-bold text-[#18181B] dark:text-white mb-1">
+        Candidate Messaging
       </h3>
-      <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs mb-6 leading-relaxed">
-        Select a conversation to view messages, or start a new one from the
-        Results page.
+      <p className="text-xs text-[#71717A] dark:text-[#A1A1AA] max-w-xs mb-4 leading-relaxed">
+        Select a conversation from the left to view messages, or start a new dialogue from the Results page.
       </p>
       <Link href="/results">
-        <motion.span
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium bg-primary-500 hover:bg-primary-600 text-white shadow-sm shadow-primary-500/20 transition-colors"
-        >
-          <FileText className="h-4 w-4" />
-          View Candidates
-          <ArrowRight className="h-4 w-4" />
-        </motion.span>
+        <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-[#18181B] hover:bg-black dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-[#18181B] shadow-xs transition-all">
+          <FileText className="h-3.5 w-3.5" />
+          <span>View Candidates</span>
+          <ArrowRight className="h-3.5 w-3.5" />
+        </span>
       </Link>
     </div>
   );
@@ -617,8 +626,8 @@ function HRMessagesContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pt-24 pb-8">
-      <div className="fixed inset-0 bg-gray-50 dark:bg-gray-950 -z-10" />
+    <div className="min-h-screen bg-[#F8F9FD] dark:bg-[#0C0D12] pt-24 pb-8">
+      <div className="fixed inset-0 bg-[#F8F9FD] dark:bg-[#0C0D12] -z-10" />
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         {/* Header */}
@@ -627,11 +636,11 @@ function HRMessagesContent() {
           animate={{ opacity: 1, y: 0 }}
           className="mb-5"
         >
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#18181B] dark:text-white mb-1">
             Messages
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Communicate with candidates about their applications
+          <p className="text-sm text-[#71717A] dark:text-[#A1A1AA]">
+            Candidate communication & interview scheduling channels
           </p>
         </motion.div>
 
@@ -641,17 +650,17 @@ function HRMessagesContent() {
           {/* CONVERSATIONS SIDEBAR */}
           {/* ============================================================ */}
           <div
-            className={`w-full md:w-[320px] lg:w-[340px] flex-shrink-0 flex flex-col rounded-xl border border-gray-200/60 dark:border-gray-700/60 bg-white dark:bg-gray-900 shadow-sm overflow-hidden ${
+            className={`w-full md:w-[320px] lg:w-[340px] flex-shrink-0 flex flex-col rounded-2xl border border-[#E5E7EB] dark:border-[#27272A] bg-white dark:bg-[#12131A] shadow-xs overflow-hidden ${
               selectedConversation ? "hidden md:flex" : "flex"
             }`}
           >
             {/* Sidebar Header */}
-            <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex-shrink-0">
+            <div className="p-4 border-b border-[#E5E7EB] dark:border-[#27272A] flex-shrink-0">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#71717A] dark:text-[#A1A1AA] flex items-center gap-2">
                   Conversations
                   {totalUnread > 0 && (
-                    <span className="px-2 py-0.5 bg-primary-500 text-white text-xs font-bold rounded-full min-w-[20px] text-center">
+                    <span className="px-2 py-0.5 bg-[#18181B] dark:bg-white text-white dark:text-[#18181B] text-[10px] font-bold rounded-full min-w-[20px] text-center">
                       {totalUnread}
                     </span>
                   )}
@@ -660,31 +669,31 @@ function HRMessagesContent() {
 
               {/* Search */}
               <div className="relative mb-3">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#71717A] dark:text-[#A1A1AA]" />
                 <input
                   type="text"
                   placeholder="Search candidates..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 rounded-lg text-sm border border-gray-200/60 dark:border-gray-700/60 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500/40 transition-all"
+                  className="w-full pl-9 pr-4 py-2 rounded-xl text-xs border border-[#E5E7EB] dark:border-[#27272A] bg-[#F8F9FD] dark:bg-[#18181B] text-[#18181B] dark:text-white placeholder-[#A1A1AA] focus:outline-none focus:border-[#18181B] dark:focus:border-white transition-all"
                 />
               </div>
 
               {/* Filter Tabs */}
-              <div className="flex items-center gap-1 p-1 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200/40 dark:border-gray-700/40">
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F4F4F5] dark:bg-[#18181B] border border-[#E5E7EB]/60 dark:border-[#27272A]">
                 {conversationFilters.map((filter) => (
                   <button
                     key={filter.value}
                     onClick={() => setActiveFilter(filter.value)}
-                    className={`flex-1 px-3 py-1.5 rounded-md text-xs font-medium transition-all duration-200 ${
+                    className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${
                       activeFilter === filter.value
-                        ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm"
-                        : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
+                        ? "bg-white dark:bg-[#27272A] text-[#18181B] dark:text-white shadow-xs"
+                        : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-white"
                     }`}
                   >
                     {filter.label}
                     {filter.value === "unread" && totalUnread > 0 && (
-                      <span className="ml-1.5 px-1.5 py-0.5 bg-primary-500/15 text-primary-600 dark:text-primary-400 text-[10px] font-bold rounded-full">
+                      <span className="ml-1.5 px-1.5 py-0.5 bg-[#18181B]/10 dark:bg-white/10 text-[#18181B] dark:text-white text-[10px] font-bold rounded-full">
                         {totalUnread}
                       </span>
                     )}
@@ -697,20 +706,20 @@ function HRMessagesContent() {
             <div className="flex-1 overflow-y-auto py-1">
               {isLoading ? (
                 <div className="flex items-center justify-center h-32">
-                  <div className="w-7 h-7 border-2 border-primary-200 dark:border-primary-800 border-t-primary-500 rounded-full animate-spin" />
+                  <div className="w-6 h-6 border-2 border-[#E5E7EB] dark:border-[#27272A] border-t-[#18181B] dark:border-t-white rounded-full animate-spin" />
                 </div>
               ) : filteredConversations.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-32 text-center px-4">
-                  <MessageSquare className="h-8 w-8 text-gray-300 dark:text-gray-600 mb-2" />
-                  <p className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                  <MessageSquare className="h-6 w-6 text-[#A1A1AA] dark:text-[#71717A] mb-2" />
+                  <p className="text-xs font-semibold text-[#18181B] dark:text-white">
                     {activeFilter === "unread"
                       ? "No unread messages"
                       : "No conversations yet"}
                   </p>
-                  <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                  <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA] mt-0.5">
                     {activeFilter === "unread"
                       ? "You're all caught up!"
-                      : "Start from the Results page"}
+                      : "Start a conversation from Results"}
                   </p>
                 </div>
               ) : (
@@ -741,23 +750,23 @@ function HRMessagesContent() {
           {/* CHAT PANEL */}
           {/* ============================================================ */}
           <div
-            className={`flex-1 flex flex-col rounded-xl border border-gray-200/60 dark:border-gray-700/60 bg-white dark:bg-gray-900 overflow-hidden ${
+            className={`flex-1 flex flex-col rounded-2xl border border-[#E5E7EB] dark:border-[#27272A] bg-white dark:bg-[#12131A] shadow-xs overflow-hidden ${
               selectedConversation ? "flex" : "hidden md:flex"
             }`}
           >
             {selectedConversation ? (
               <>
                 {/* Chat Header */}
-                <div className="flex-shrink-0 px-4 py-3 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 flex items-center justify-between gap-3">
+                <div className="flex-shrink-0 px-4 py-3 border-b border-[#E5E7EB] dark:border-[#27272A] bg-white dark:bg-[#12131A] flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <button
                       onClick={() => setSelectedConversation(null)}
-                      className="md:hidden p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 transition-colors flex-shrink-0"
+                      className="md:hidden p-1.5 rounded-lg hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] text-[#71717A] transition-colors flex-shrink-0"
                     >
-                      <ArrowLeft className="h-5 w-5" />
+                      <ArrowLeft className="h-4 w-4" />
                     </button>
-                    <div className="w-10 h-10 rounded-full bg-primary-500/10 dark:bg-primary-500/15 border border-primary-500/20 flex items-center justify-center flex-shrink-0">
-                      <span className="text-sm font-bold text-primary-600 dark:text-primary-400">
+                    <div className="w-9 h-9 rounded-xl bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-center flex-shrink-0">
+                      <span className="text-xs font-bold text-[#18181B] dark:text-white">
                         {(
                           selectedConversation.candidate_user_name ||
                           "U"
@@ -767,12 +776,12 @@ function HRMessagesContent() {
                       </span>
                     </div>
                     <div className="min-w-0">
-                      <h3 className="font-semibold text-sm text-gray-900 dark:text-white truncate">
+                      <h3 className="font-semibold text-xs text-[#18181B] dark:text-white truncate">
                         {selectedConversation.candidate_user_name ||
                           "Unknown Candidate"}
                       </h3>
                       {selectedConversation.job_title && (
-                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate flex items-center gap-1">
+                        <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA] truncate flex items-center gap-1">
                           <Briefcase className="h-2.5 w-2.5 flex-shrink-0" />
                           {selectedConversation.job_title}
                         </p>
@@ -785,7 +794,7 @@ function HRMessagesContent() {
                         type="button"
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
-                        className="p-2 rounded-lg text-gray-400 hover:text-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
+                        className="p-2 rounded-xl text-[#71717A] hover:text-[#18181B] dark:hover:text-white hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] transition-colors"
                         title="View Results"
                       >
                         <FileText className="h-4 w-4" />
@@ -798,7 +807,7 @@ function HRMessagesContent() {
                       onClick={() =>
                         setDeleteConfirm(selectedConversation.id)
                       }
-                      className="p-2 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                      className="p-2 rounded-xl text-[#71717A] hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
                       title="Delete conversation"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -807,16 +816,16 @@ function HRMessagesContent() {
                 </div>
 
                 {/* Messages Area */}
-                <div className="flex-1 overflow-y-auto min-h-0 p-4 space-y-3 bg-gray-50/40 dark:bg-gray-950/20">
+                <div className="flex-1 overflow-y-auto min-h-0 p-4 space-y-3 bg-[#F8F9FD]/60 dark:bg-[#0C0D12]/40">
                   <AnimatePresence>
                     {currentConversationMessages.length === 0 ? (
                       <div className="flex flex-col items-center justify-center py-12 text-center">
-                        <MessageSquare className="h-8 w-8 text-gray-300 dark:text-gray-600 mb-2" />
-                        <p className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                        <MessageSquare className="h-8 w-8 text-[#A1A1AA] dark:text-[#71717A] mb-2" />
+                        <p className="text-xs font-semibold text-[#18181B] dark:text-white">
                           No messages yet
                         </p>
-                        <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
-                          Send a message to start the conversation
+                        <p className="text-[11px] text-[#71717A] dark:text-[#A1A1AA] mt-0.5">
+                          Send a message to start the dialogue
                         </p>
                       </div>
                     ) : (
@@ -840,17 +849,17 @@ function HRMessagesContent() {
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 10 }}
-                      className="mx-3 mb-2 px-4 py-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/50 rounded-xl flex items-start gap-3"
+                      className="mx-3 mb-2 px-4 py-3 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/50 rounded-xl flex items-start gap-3"
                     >
-                      <AlertCircle className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
+                      <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm text-red-700 dark:text-red-300">
+                        <p className="text-xs text-red-700 dark:text-red-300">
                           {sendError}
                         </p>
                         {selectedConversation?.candidate_email && (
                           <a
                             href={`mailto:${selectedConversation.candidate_email}`}
-                            className="inline-flex items-center gap-1.5 mt-2 text-xs font-medium text-red-600 dark:text-red-400 hover:underline"
+                            className="inline-flex items-center gap-1.5 mt-2 text-xs font-semibold text-red-600 dark:text-red-400 hover:underline"
                           >
                             <Mail className="h-3.5 w-3.5" />
                             Email{" "}
@@ -864,7 +873,7 @@ function HRMessagesContent() {
                         onClick={() => setSendError(null)}
                         className="p-1 text-red-400 hover:text-red-600 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors"
                       >
-                        <X className="h-4 w-4" />
+                        <X className="h-3.5 w-3.5" />
                       </button>
                     </motion.div>
                   )}
@@ -879,11 +888,11 @@ function HRMessagesContent() {
                       exit={{ opacity: 0, y: 5 }}
                       className="px-4 py-2"
                     >
-                      <div className="inline-flex items-center gap-2 px-3 py-2 rounded-2xl bg-gray-100 dark:bg-gray-800 text-xs text-gray-500 dark:text-gray-400">
-                        <span className="flex gap-0.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-gray-400 dark:bg-gray-500 animate-bounce" style={{ animationDelay: '0ms' }} />
-                          <span className="w-1.5 h-1.5 rounded-full bg-gray-400 dark:bg-gray-500 animate-bounce" style={{ animationDelay: '150ms' }} />
-                          <span className="w-1.5 h-1.5 rounded-full bg-gray-400 dark:bg-gray-500 animate-bounce" style={{ animationDelay: '300ms' }} />
+                      <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#27272A] text-xs text-[#71717A] dark:text-[#A1A1AA]">
+                        <span className="flex gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#71717A] dark:bg-[#A1A1AA] animate-bounce" style={{ animationDelay: '0ms' }} />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#71717A] dark:bg-[#A1A1AA] animate-bounce" style={{ animationDelay: '150ms' }} />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#71717A] dark:bg-[#A1A1AA] animate-bounce" style={{ animationDelay: '300ms' }} />
                         </span>
                         <span>{selectedConversation?.candidate_user_name || 'Candidate'} is typing…</span>
                       </div>
@@ -937,7 +946,7 @@ function HRMessagesContent() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
             onClick={() => setDeleteConfirm(null)}
           >
             <motion.div
@@ -945,31 +954,29 @@ function HRMessagesContent() {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 max-w-sm mx-4 border border-gray-200/60 dark:border-gray-700/60"
+              className="bg-white dark:bg-[#18181B] rounded-2xl shadow-xl p-6 max-w-sm w-full border border-[#E5E7EB] dark:border-[#27272A]"
             >
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200/50 dark:border-red-800/30 flex items-center justify-center">
                   <Trash2 className="h-5 w-5 text-red-600 dark:text-red-400" />
                 </div>
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                  Delete Chat
+                <h3 className="text-sm font-semibold text-[#18181B] dark:text-white">
+                  Delete Conversation
                 </h3>
               </div>
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
-                This will delete the conversation only for you. The other
-                person will still be able to see it. A new message from
-                either side will restore the conversation.
+              <p className="text-xs text-[#71717A] dark:text-[#A1A1AA] mb-6 leading-relaxed">
+                This will delete the conversation from your inbox. The candidate will still retain their message history.
               </p>
-              <div className="flex gap-3">
+              <div className="flex gap-2.5">
                 <button
                   onClick={() => setDeleteConfirm(null)}
-                  className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 font-medium text-sm transition-colors"
+                  className="flex-1 px-4 py-2 rounded-xl border border-[#E5E7EB] dark:border-[#27272A] text-[#18181B] dark:text-white hover:bg-[#F4F4F5] dark:hover:bg-[#27272A] font-semibold text-xs transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={() => handleDeleteConversation(deleteConfirm)}
-                  className="flex-1 px-4 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white font-medium text-sm transition-colors shadow-lg shadow-red-500/25"
+                  className="flex-1 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs transition-colors"
                 >
                   Delete
                 </button>
@@ -986,8 +993,8 @@ export default function HRMessagesPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="w-10 h-10 border-3 border-primary-200 border-t-primary-600 rounded-full animate-spin" />
+        <div className="min-h-screen bg-[#F8F9FD] dark:bg-[#0C0D12] flex items-center justify-center">
+          <div className="w-8 h-8 border-2 border-[#E5E7EB] dark:border-[#27272A] border-t-[#18181B] dark:border-t-white rounded-full animate-spin" />
         </div>
       }
     >

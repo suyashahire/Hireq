@@ -1,9 +1,12 @@
 'use client';
 
-import { motion } from 'framer-motion';
-import { Upload, RefreshCw, CheckCircle } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import { Upload, RefreshCw, CheckCircle2 } from 'lucide-react';
 
-const SUPPORTED = 'PDF, DOC, DOCX (Max 10MB)';
+const SUPPORTED = 'PDF, DOCX (Max 10MB)';
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const ALLOWED_EXTS = ['.pdf', '.docx', '.doc'];
 
 interface ResumeUploadZoneProps {
   onFileSelect: (file: File) => void;
@@ -24,6 +27,10 @@ export default function ResumeUploadZone({
   hasResume,
   disabled = false,
 }: ResumeUploadZoneProps) {
+  const dragCounterRef = useRef(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [dropError, setDropError] = useState<string | null>(null);
+
   const handleDrag = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -32,26 +39,49 @@ export default function ResumeUploadZone({
   const handleDragEnter = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!disabled && !isUploading) (e.currentTarget as HTMLElement).dataset.drag = 'true';
+    dragCounterRef.current += 1;
+    if (!disabled && !isUploading) {
+      setIsDragging(true);
+    }
   };
 
   const handleDragLeave = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    (e.currentTarget as HTMLElement).dataset.drag = '';
+    dragCounterRef.current = Math.max(0, dragCounterRef.current - 1);
+    if (dragCounterRef.current === 0) {
+      setIsDragging(false);
+    }
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    (e.currentTarget as HTMLElement).dataset.drag = '';
+    dragCounterRef.current = 0;
+    setIsDragging(false);
     if (disabled || isUploading || !e.dataTransfer.files?.length) return;
     const file = e.dataTransfer.files[0];
-    if (file) onFileSelect(file);
+    if (!file) return;
+
+    const lowerName = file.name.toLowerCase();
+    const validExt = ALLOWED_EXTS.some((ext) => lowerName.endsWith(ext));
+    if (!validExt) {
+      setDropError('Unsupported file type. Please drop a PDF or DOCX resume.');
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      setDropError('File exceeds the 10MB limit. Please choose a smaller file.');
+      return;
+    }
+    setDropError(null);
+    onFileSelect(file);
   };
 
   const handleClick = () => {
-    if (!disabled && !isUploading) openFileDialog();
+    if (!disabled && !isUploading) {
+      setDropError(null);
+      openFileDialog();
+    }
   };
 
   return (
@@ -64,50 +94,52 @@ export default function ResumeUploadZone({
         role="button"
         tabIndex={0}
         onClick={handleClick}
-        onKeyDown={(e) => e.key === 'Enter' && handleClick()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleClick();
+          }
+        }}
         onDragEnter={handleDragEnter}
         onDragLeave={handleDragLeave}
         onDragOver={handleDrag}
         onDrop={handleDrop}
-        data-drag=""
+        data-drag={isDragging ? 'true' : ''}
         className={`
-          group relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-10 sm:p-12 text-center cursor-pointer transition-all duration-300
+          group relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-10 sm:p-12 text-center cursor-pointer transition-all duration-200
           min-h-[220px] sm:min-h-[260px]
-          focus:outline-none focus-visible:ring-2 focus-visible:ring-candidate-500 focus-visible:ring-offset-2
+          focus:outline-none focus-visible:ring-2 focus-visible:ring-[#18181B] dark:focus-visible:ring-[#FAFAFA] focus-visible:ring-offset-2
           ${disabled || isUploading
-            ? 'cursor-not-allowed opacity-70 border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900/30'
-            : 'border-gray-200/80 dark:border-gray-700/80 bg-white/60 dark:bg-gray-900/40 hover:border-candidate-400/60 dark:hover:border-candidate-500/60 hover:bg-candidate-500/5 dark:hover:bg-candidate-500/5'
+            ? 'cursor-not-allowed opacity-70 border-[#E5E7EB] dark:border-[#363636] bg-[#F8F9FD] dark:bg-[#262626]'
+            : 'border-[#E5E7EB] dark:border-[#363636] bg-white dark:bg-[#262626] hover:border-[#18181B] dark:hover:border-[#FAFAFA]'
           }
-          [&[data-drag=true]]:border-candidate-500 [&[data-drag=true]]:bg-candidate-500/10 dark:[&[data-drag=true]]:bg-candidate-500/10 [&[data-drag=true]]:scale-[1.01]
+          [&[data-drag=true]]:border-[#18181B] dark:[&[data-drag=true]]:border-[#FAFAFA] [&[data-drag=true]]:bg-[#F4F4F5] dark:[&[data-drag=true]]:bg-[#18181B]
         `}
       >
-        {/* Soft glow on drag */}
-        <div
-          className="absolute -inset-px rounded-[18px] pointer-events-none opacity-0 transition-opacity duration-300 border-2 border-dashed border-candidate-500/40 bg-candidate-500/5 dark:bg-candidate-500/10 group-data-[drag=true]:opacity-100"
-          aria-hidden
-        />
-
         {success ? (
           <motion.div
-            initial={{ scale: 0.8, opacity: 0 }}
+            initial={{ scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             className="flex flex-col items-center gap-3"
           >
-            <div className="w-16 h-16 rounded-2xl bg-green-500/20 dark:bg-green-500/25 border border-green-500/30 flex items-center justify-center">
-              <CheckCircle className="h-8 w-8 text-green-500 dark:text-green-400" />
+            <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/50 flex items-center justify-center">
+              <CheckCircle2 className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
             </div>
-            <p className="text-lg font-semibold text-gray-900 dark:text-white">Resume uploaded</p>
-            <p className="text-sm text-gray-500 dark:text-gray-400">You can replace it anytime above</p>
+            <p className="font-serif text-lg text-[#18181B] dark:text-[#EDEDED]">Resume uploaded</p>
+            <p className="text-xs text-[#71717A] dark:text-[#9F9F9F]">You can replace it anytime above.</p>
           </motion.div>
         ) : isUploading ? (
           <div className="flex flex-col items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-candidate-500/20 dark:bg-candidate-500/25 border border-candidate-500/30 flex items-center justify-center">
-              <RefreshCw className="h-8 w-8 text-candidate-600 dark:text-candidate-400 animate-spin" />
+            <div className="w-14 h-14 rounded-2xl bg-[#F4F4F5] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#363636] flex items-center justify-center">
+              <RefreshCw className="h-6 w-6 text-[#18181B] dark:text-[#EDEDED] animate-spin" />
             </div>
-            <p className="text-lg font-semibold text-gray-900 dark:text-white">Uploading…</p>
-            <div className="w-48 h-1.5 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
+            <div>
+              <p className="text-sm font-medium text-[#18181B] dark:text-[#EDEDED]">Uploading…</p>
+              <p className="text-xs text-[#71717A] dark:text-[#9F9F9F] mt-0.5">Please wait a moment</p>
+            </div>
+            <div className="w-48 h-1 rounded-full bg-[#E5E7EB] dark:bg-[#27272A] overflow-hidden">
               <motion.div
-                className="h-full rounded-full bg-candidate-500 dark:bg-candidate-400"
+                className="h-full bg-[#18181B] dark:bg-[#FAFAFA]"
                 initial={{ width: 0 }}
                 animate={{ width: `${Math.min(100, uploadProgress)}%` }}
                 transition={{ duration: 0.3 }}
@@ -116,20 +148,23 @@ export default function ResumeUploadZone({
           </div>
         ) : (
           <>
-            <div className="w-16 h-16 rounded-2xl bg-candidate-500/15 dark:bg-candidate-500/20 border border-candidate-500/25 flex items-center justify-center mb-4">
-              <Upload className="h-8 w-8 text-candidate-600 dark:text-candidate-400" />
+            <div className="w-14 h-14 rounded-2xl bg-[#F8F9FD] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#363636] flex items-center justify-center mb-4 text-[#18181B] dark:text-[#EDEDED] group-hover:scale-105 transition-transform">
+              <Upload className="h-6 w-6" />
             </div>
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">
+            <h3 className="font-serif text-lg text-[#18181B] dark:text-[#EDEDED] mb-1">
               {hasResume ? 'Update your resume' : 'Upload your resume'}
             </h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-5 max-w-sm">
+            <p className="text-xs text-[#71717A] dark:text-[#9F9F9F] mb-5 max-w-sm">
               Drag and drop your file here, or click to browse. We&apos;ll use it for your applications.
             </p>
-            <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium bg-candidate-500 hover:bg-candidate-600 dark:bg-candidate-600 dark:hover:bg-candidate-500 text-white shadow-sm shadow-candidate-500/20 transition-colors pointer-events-none">
-              <Upload className="h-4 w-4" />
+            <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium bg-[#18181B] dark:bg-[#FAFAFA] text-white dark:text-[#18181B] hover:opacity-90 transition-all pointer-events-none shadow-sm">
+              <Upload className="h-3.5 w-3.5" />
               {hasResume ? 'Replace resume' : 'Select file'}
             </span>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-4">{SUPPORTED}</p>
+            <p className="font-mono text-[11px] text-[#A1A1AA] dark:text-[#71717A] mt-4">{SUPPORTED}</p>
+            {dropError && (
+              <p className="mt-2 text-xs text-rose-600 dark:text-rose-400 font-medium">{dropError}</p>
+            )}
           </>
         )}
       </div>

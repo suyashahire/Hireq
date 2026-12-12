@@ -1,0 +1,225 @@
+"""
+Shared Canonical Skill Taxonomy and Normalization Helpers.
+
+Centralizes technical skill aliases, semantic expansion groups, and
+exclusion pairs so resume parsing, job feed ranking, and matching
+use one consistent source of truth.
+"""
+
+from typing import Dict, List, Set
+
+# Canonical display names keyed by lowercase alias
+CANONICAL_SKILL_ALIASES: Dict[str, str] = {
+    "python": "Python",
+    "java": "Java",
+    "javascript": "JavaScript",
+    "js": "JavaScript",
+    "typescript": "TypeScript",
+    "ts": "TypeScript",
+    "c++": "C++",
+    "cpp": "C++",
+    "c#": "C#",
+    "csharp": "C#",
+    ".net": ".NET",
+    "asp.net": "ASP.NET",
+    "go": "Go",
+    "golang": "Go",
+    "rust": "Rust",
+    "swift": "Swift",
+    "kotlin": "Kotlin",
+    "php": "PHP",
+    "scala": "Scala",
+    "ruby": "Ruby",
+    "rails": "Ruby on Rails",
+    "ruby on rails": "Ruby on Rails",
+    "r": "R",
+    "matlab": "MATLAB",
+    "bash": "Bash",
+    "shell": "Shell",
+    "sql": "SQL",
+    "html": "HTML",
+    "css": "CSS",
+    "sass": "Sass",
+    "tailwind": "Tailwind CSS",
+    "tailwindcss": "Tailwind CSS",
+    "bootstrap": "Bootstrap",
+    "react": "React",
+    "reactjs": "React",
+    "react.js": "React",
+    "react native": "React Native",
+    "next.js": "Next.js",
+    "nextjs": "Next.js",
+    "angular": "Angular",
+    "angularjs": "Angular",
+    "vue": "Vue.js",
+    "vuejs": "Vue.js",
+    "vue.js": "Vue.js",
+    "svelte": "Svelte",
+    "redux": "Redux",
+    "vite": "Vite",
+    "webpack": "Webpack",
+    "node.js": "Node.js",
+    "nodejs": "Node.js",
+    "express": "Express.js",
+    "expressjs": "Express.js",
+    "nestjs": "NestJS",
+    "nest.js": "NestJS",
+    "django": "Django",
+    "flask": "Flask",
+    "fastapi": "FastAPI",
+    "spring": "Spring",
+    "spring boot": "Spring Boot",
+    "springboot": "Spring Boot",
+    "laravel": "Laravel",
+    "graphql": "GraphQL",
+    "rest": "REST API",
+    "restful": "REST API",
+    "rest api": "REST API",
+    "rest apis": "REST API",
+    "grpc": "gRPC",
+    "microservices": "Microservices",
+    "postgresql": "PostgreSQL",
+    "postgres": "PostgreSQL",
+    "mysql": "MySQL",
+    "mongodb": "MongoDB",
+    "redis": "Redis",
+    "elasticsearch": "Elasticsearch",
+    "dynamodb": "DynamoDB",
+    "cassandra": "Cassandra",
+    "sqlite": "SQLite",
+    "firebase": "Firebase",
+    "supabase": "Supabase",
+    "oracle": "Oracle",
+    "aws": "AWS",
+    "amazon web services": "AWS",
+    "azure": "Azure",
+    "gcp": "GCP",
+    "google cloud": "GCP",
+    "docker": "Docker",
+    "kubernetes": "Kubernetes",
+    "k8s": "Kubernetes",
+    "terraform": "Terraform",
+    "ansible": "Ansible",
+    "jenkins": "Jenkins",
+    "github actions": "GitHub Actions",
+    "ci/cd": "CI/CD",
+    "devops": "DevOps",
+    "linux": "Linux",
+    "unix": "Unix",
+    "nginx": "Nginx",
+    "vercel": "Vercel",
+    "git": "Git",
+    "github": "GitHub",
+    "gitlab": "GitLab",
+    "jira": "Jira",
+    "jwt": "JWT",
+    "oauth": "OAuth",
+    "machine learning": "Machine Learning",
+    "ml": "Machine Learning",
+    "deep learning": "Deep Learning",
+    "tensorflow": "TensorFlow",
+    "pytorch": "PyTorch",
+    "keras": "Keras",
+    "scikit-learn": "Scikit-Learn",
+    "sklearn": "Scikit-Learn",
+    "pandas": "Pandas",
+    "numpy": "NumPy",
+    "scipy": "SciPy",
+    "matplotlib": "Matplotlib",
+    "seaborn": "Seaborn",
+    "nlp": "NLP",
+    "natural language processing": "NLP",
+    "computer vision": "Computer Vision",
+    "opencv": "OpenCV",
+    "sentence-bert": "Sentence-BERT",
+    "hugging face": "Hugging Face",
+    "huggingface": "Hugging Face",
+    "transformers": "Transformers",
+    "llm": "LLM",
+    "llms": "LLM",
+    "genai": "Generative AI",
+    "generative ai": "Generative AI",
+    "rag": "RAG",
+    "langchain": "LangChain",
+    "whisper": "OpenAI Whisper",
+    "openai whisper": "OpenAI Whisper",
+    "chromadb": "ChromaDB",
+    "data analysis": "Data Analysis",
+    "data science": "Data Science",
+    "spark": "Apache Spark",
+    "hadoop": "Hadoop",
+    "kafka": "Kafka",
+    "airflow": "Airflow",
+    "android": "Android",
+    "ios": "iOS",
+    "flutter": "Flutter",
+    "pytest": "Pytest",
+    "jest": "Jest",
+    "playwright": "Playwright",
+    "selenium": "Selenium",
+    "cypress": "Cypress",
+    "agile": "Agile",
+    "scrum": "Scrum",
+    "leadership": "Leadership",
+    "communication": "Communication",
+    "teamwork": "Teamwork",
+    "problem solving": "Problem Solving",
+    "analytical": "Analytical Thinking",
+    "project management": "Project Management",
+}
+
+# Related skill clusters used for job feed recommendations and contextual expansion
+SKILL_TAXONOMY: Dict[str, List[str]] = {
+    "python": ["fastapi", "django", "flask", "pandas", "numpy", "pytorch", "python development"],
+    "typescript": ["javascript", "js", "ts", "react", "next.js", "node.js", "angular", "vue"],
+    "javascript": ["typescript", "js", "node.js", "react", "next.js", "vue", "angular"],
+    "react": ["next.js", "react.js", "reactjs", "react native", "javascript", "typescript", "redux"],
+    "next.js": ["react", "ssr", "typescript", "javascript", "vercel"],
+    "node.js": ["express", "nestjs", "node", "javascript", "typescript"],
+    "fastapi": ["python", "pydantic", "sqlalchemy", "rest api", "backend"],
+    "docker": ["kubernetes", "k8s", "containers", "helm", "terraform"],
+    "kubernetes": ["docker", "k8s", "helm", "containers", "devops"],
+    "aws": ["gcp", "azure", "s3", "lambda", "ec2", "terraform", "cloud"],
+    "postgresql": ["postgres", "sql", "mysql", "rdbms"],
+    "mongodb": ["nosql", "mongoose", "database"],
+    "redis": ["caching", "memcache", "in-memory"],
+    "ai": ["machine learning", "ml", "deep learning", "llm", "generative ai", "nlp", "pytorch", "tensorflow"],
+    "machine learning": ["ai", "ml", "deep learning", "python", "pytorch", "scikit-learn", "huggingface", "transformers"],
+    "nlp": ["natural language processing", "transformers", "hugging face", "sentence-bert", "llm", "spacy"],
+    "graphql": ["rest", "apollo", "api"],
+    "git": ["github", "gitlab", "ci/cd"],
+    "linux": ["unix", "bash", "shell", "devops"],
+}
+
+# Distinct skills within the same category that should NOT match via pure cosine similarity alone
+INCOMPATIBLE_SKILL_CLUSTERS: List[Set[str]] = [
+    {"python", "java", "c++", "c#", "go", "golang", "rust", "ruby", "php", "scala", "kotlin", "swift"},
+    {"react", "angular", "vue", "vue.js", "svelte"},
+    {"aws", "azure", "gcp", "google cloud"},
+    {"mysql", "postgresql", "mongodb", "redis", "cassandra", "dynamodb", "elasticsearch"},
+    {"tensorflow", "pytorch", "scikit-learn"},
+    {"django", "flask", "fastapi", "spring boot", "rails", "laravel"},
+]
+
+
+def canonicalize_skill(skill: str) -> str:
+    """Return canonical capitalization for known technical skills."""
+    cleaned = (skill or "").strip()
+    if not cleaned:
+        return ""
+    alias = CANONICAL_SKILL_ALIASES.get(cleaned.lower())
+    if alias:
+        return alias
+    return cleaned
+
+
+def are_incompatible_peers(skill_a: str, skill_b: str) -> bool:
+    """Return True if two skills belong to the same mutually-distinct peer group."""
+    a = skill_a.strip().lower()
+    b = skill_b.strip().lower()
+    if a == b:
+        return False
+    for cluster in INCOMPATIBLE_SKILL_CLUSTERS:
+        if a in cluster and b in cluster:
+            return True
+    return False

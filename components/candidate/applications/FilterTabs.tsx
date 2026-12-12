@@ -1,6 +1,6 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { statusFilterOptions } from './statusConfig';
 
 interface FilterTabsProps {
@@ -20,7 +20,7 @@ export default function FilterTabs({
 }: FilterTabsProps) {
   return (
     <div
-      className={`flex items-center gap-0.5 p-1 rounded-xl bg-gray-100/80 dark:bg-gray-800/50 border border-gray-200/50 dark:border-gray-700/50 ${className}`}
+      className={`flex items-center gap-1 p-1 rounded-full bg-[#F4F4F5] dark:bg-[#18181B] border border-[#E5E7EB] dark:border-[#363636] ${className}`}
       role="tablist"
     >
       {statusFilterOptions.map((option) => {
@@ -32,25 +32,27 @@ export default function FilterTabs({
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(option.value)}
-            className={`relative px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-candidate-500 focus-visible:ring-offset-1 ${
+            className={`relative px-3 py-1.5 rounded-full text-xs font-mono uppercase tracking-wider whitespace-nowrap transition-colors duration-150 focus:outline-none ${
               isActive
-                ? 'text-white'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200/60 dark:hover:bg-gray-700/50'
+                ? 'text-white dark:text-[#18181B]'
+                : 'text-[#71717A] dark:text-[#9F9F9F] hover:text-[#18181B] dark:hover:text-white'
             }`}
           >
             {isActive && (
               <motion.div
                 layoutId="applicationsFilterActive"
-                className="absolute inset-0 rounded-lg bg-candidate-500 dark:bg-candidate-600 shadow-md shadow-candidate-500/25 dark:shadow-candidate-600/20"
-                transition={{ type: 'spring', bounce: 0.2, duration: 0.35 }}
+                className="absolute inset-0 rounded-full bg-[#18181B] dark:bg-white shadow-xs"
+                transition={{ type: 'spring', bounce: 0.15, duration: 0.35 }}
               />
             )}
             <span className="relative z-10 flex items-center gap-1.5">
               {option.label}
               {count > 0 && (
                 <span
-                  className={`text-xs font-medium tabular-nums px-1.5 py-0.5 rounded-md ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-gray-200/80 dark:bg-gray-700/80 text-gray-600 dark:text-gray-400'
+                  className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded-full ${
+                    isActive
+                      ? 'bg-white/20 dark:bg-[#262626] text-white dark:text-white font-semibold'
+                      : 'bg-neutral-200 dark:bg-neutral-800 text-[#71717A] dark:text-[#9F9F9F]'
                   }`}
                 >
                   {count}

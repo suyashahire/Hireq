@@ -114,4 +114,5 @@ htmlcov/
 # Large / generated files
 # ===================
 references/
+/generated_images/
 *.pdf

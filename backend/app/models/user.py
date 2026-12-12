@@ -59,7 +59,19 @@ class User(Document):
     experience_years: Optional[int] = None
     education: Optional[str] = None
     skills: List[str] = Field(default_factory=list)
+    availability_status: str = Field(default="active")
+    work_modality: str = Field(default="remote")
+    open_to_relocate: bool = Field(default=True)
+    notice_period: str = Field(default="2weeks")
+    target_compensation: Optional[str] = None
+    is_public_profile: bool = Field(default=False)
+    public_slug: Optional[str] = None
     
+    # OAuth / Social login fields
+    google_id: Optional[str] = None          # Google sub (unique user ID from id_token)
+    auth_provider: str = Field(default="email")  # "email" | "google"
+    avatar_url: Optional[str] = None         # Google profile picture URL
+
     # Saved/bookmarked jobs (for candidates)
     saved_jobs: List[str] = Field(default_factory=list)
     
@@ -80,6 +92,8 @@ class User(Document):
             "email",
             "role",
             "account_status",
+            "google_id",
+            "public_slug",
         ]
     
     class Config:
@@ -195,6 +209,13 @@ class CandidateProfileUpdate(BaseModel):
     experience_years: Optional[int] = None
     education: Optional[str] = None
     skills: Optional[List[str]] = None
+    availability_status: Optional[str] = None
+    work_modality: Optional[str] = None
+    open_to_relocate: Optional[bool] = None
+    notice_period: Optional[str] = None
+    target_compensation: Optional[str] = None
+    is_public_profile: Optional[bool] = None
+    public_slug: Optional[str] = None
 
 
 class ApproveUserRequest(BaseModel):
